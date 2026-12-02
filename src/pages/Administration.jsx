@@ -92,7 +92,7 @@ export default function Administration() {
         <button
           type="button"
           onClick={() => setModalOuvert(true)}
-          className="inline-flex items-center gap-2 bg-linear-to-tr from-[#e1306c] via-[#f77737] to-[#fcaf45] text-white px-5 py-2.5 rounded-full text-xs font-medium shadow-lg hover:opacity-95 active:scale-[0.98] transition"
+          className="inline-flex items-center gap-2 bg-gradient-to-tr from-[#e1306c] via-[#f77737] to-[#fcaf45] text-white px-5 py-2.5 rounded-full text-xs font-medium shadow-lg hover:opacity-95 active:scale-[0.98] transition"
         >
           <span className="material-symbols-outlined text-[18px]">person_add</span>
           Créer un utilisateur

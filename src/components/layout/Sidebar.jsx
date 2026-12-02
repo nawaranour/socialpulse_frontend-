@@ -31,7 +31,7 @@ export default function Sidebar() {
               {({ isActive }) => (
                 <>
                   {isActive && (
-                    <span className="absolute left-0 top-0 bottom-0 w-1 bg-linear-to-b from-[#e1306c] to-[#f77737]" />
+                    <span className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-[#e1306c] to-[#f77737]" />
                   )}
                   <span className="material-symbols-outlined text-[20px]">{l.icone}</span>
                   {l.label}
@@ -49,7 +49,7 @@ export default function Sidebar() {
           className={({ isActive }) =>
             `relative flex items-center justify-between px-4 py-2.5 rounded-2xl overflow-hidden transition ${
               isActive
-                ? 'bg-linear-to-r from-[#ffd9df] to-surface-container-low text-primary font-semibold shadow-sm'
+                ? 'bg-gradient-to-r from-[#ffd9df] to-surface-container-low text-primary font-semibold shadow-sm'
                 : 'text-on-surface-variant hover:bg-surface-container-low'
             }`
           }

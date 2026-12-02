@@ -31,7 +31,7 @@ export default function LangueSelector({ valeur, onChange }) {
               </div>
               <div className="flex items-center justify-center w-6 h-6 rounded-full bg-white shadow-inner">
                 {actif && (
-                  <div className="w-3.5 h-3.5 rounded-full bg-linear-to-tr from-[#E1306C] via-[#F77737] to-[#FCAF45]" />
+                  <div className="w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-[#E1306C] via-[#F77737] to-[#FCAF45]" />
                 )}
               </div>
             </button>

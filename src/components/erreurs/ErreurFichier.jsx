@@ -6,7 +6,7 @@ import { colonnesRequises } from '../../data/erreurs'
 export default function ErreurFichier() {
   return (
     <div className="relative bg-white rounded-3xl p-8 md:p-14 shadow-sm overflow-hidden">
-      <div className="absolute -right-20 -top-20 w-80 h-80 rounded-full bg-linear-to-br from-[#ffd9df] to-[#d2e4ff] opacity-30 blur-3xl pointer-events-none" />
+      <div className="absolute -right-20 -top-20 w-80 h-80 rounded-full bg-gradient-to-br from-[#ffd9df] to-[#d2e4ff] opacity-30 blur-3xl pointer-events-none" />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center relative z-10">
         <div className="lg:col-span-7 flex flex-col gap-6">
@@ -33,7 +33,7 @@ export default function ErreurFichier() {
           <div className="pt-4">
             <Link
               to="/nouvelle-analyse"
-              className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full text-xs font-medium text-white bg-linear-to-r from-[#e1306c] via-[#f77737] to-[#fcaf45] shadow-[0_4px_16px_rgba(225,48,108,0.25)] hover:shadow-[0_6px_22px_rgba(225,48,108,0.35)] hover:-translate-y-0.5 transition-all duration-300"
+              className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full text-xs font-medium text-white bg-gradient-to-r from-[#e1306c] via-[#f77737] to-[#fcaf45] shadow-[0_4px_16px_rgba(225,48,108,0.25)] hover:shadow-[0_6px_22px_rgba(225,48,108,0.35)] hover:-translate-y-0.5 transition-all duration-300"
             >
               <span className="material-symbols-outlined text-[20px]">cloud_upload</span>
               Réimporter un fichier

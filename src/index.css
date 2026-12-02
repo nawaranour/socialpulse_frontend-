@@ -1,24 +1,74 @@
-@import "tailwindcss";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
-@theme {
-  --font-sans: "Plus Jakarta Sans", sans-serif;
-  --font-display: "Outfit", sans-serif;
-  --color-primary: #b7004f;
-  --color-secondary: #0061a6;
-  --color-tertiary: #9f3d00;
-  --color-surface-bright: #fcf9f8;
-  --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #f6f3f2;
-  --color-surface-container-high: #ebe7e7;
-  --color-on-surface: #1c1b1b;
-  --color-on-surface-variant: #5a4045;
-  --color-error: #ba1a1a;
-}
+@layer base {
+  :root {
+    color-scheme: light;
+    --background: 252 249 248;
+    --surface: 252 249 248;
+    --surface-bright: 252 249 248;
+    --surface-dim: 220 217 217;
+    --surface-variant: 229 226 225;
+    --surface-container-lowest: 255 255 255;
+    --surface-container-low: 246 243 242;
+    --surface-container: 240 237 236;
+    --surface-container-high: 235 231 231;
+    --surface-container-highest: 229 226 225;
+    --on-surface: 28 27 27;
+    --on-background: 28 27 27;
+    --on-surface-variant: 90 64 69;
+    --outline: 142 111 116;
+    --outline-variant: 226 190 195;
+    --primary: 183 0 79;
+    --on-primary: 255 255 255;
+    --primary-fixed: 255 217 223;
+    --tertiary: 159 61 0;
+    --tertiary-fixed: 255 219 205;
+    --secondary: 0 97 166;
+    --on-secondary-fixed-variant: 0 73 126;
+    --error: 186 26 26;
+    --error-container: 255 218 214;
+    --on-error-container: 147 0 10;
+  }
 
-body {
-  margin: 0;
-  background-color: #fcf9f8;
-  color: #1c1b1b;
+  .dark {
+    color-scheme: dark;
+    --background: 20 18 18;
+    --surface: 20 18 18;
+    --surface-bright: 20 18 18;
+    --surface-dim: 20 18 18;
+    --surface-variant: 66 61 61;
+    --surface-container-lowest: 30 27 27;
+    --surface-container-low: 38 34 34;
+    --surface-container: 46 42 42;
+    --surface-container-high: 56 51 51;
+    --surface-container-highest: 66 61 61;
+    --on-surface: 232 225 225;
+    --on-background: 232 225 225;
+    --on-surface-variant: 205 190 192;
+    --outline: 160 140 143;
+    --outline-variant: 90 72 76;
+    --primary: 255 177 192;
+    --on-primary: 102 0 42;
+    --primary-fixed: 144 0 61;
+    --tertiary: 255 181 150;
+    --tertiary-fixed: 124 46 0;
+    --secondary: 160 202 255;
+    --on-secondary-fixed-variant: 210 228 255;
+    --error: 255 180 171;
+    --error-container: 147 0 10;
+    --on-error-container: 255 218 214;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-surface-bright text-on-surface;
+    margin: 0;
+  }
 }
 
 @layer components {

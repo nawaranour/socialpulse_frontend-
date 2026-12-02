@@ -18,7 +18,7 @@ export default function UserAvatar({ user }) {
 
   if (user.proprietaire) {
     return (
-      <div className="p-0.5 rounded-full bg-linear-to-tr from-[#e1306c] via-[#f77737] to-[#fcaf45] shrink-0 shadow-sm">
+      <div className="p-0.5 rounded-full bg-gradient-to-tr from-[#e1306c] via-[#f77737] to-[#fcaf45] shrink-0 shadow-sm">
         <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-xs font-semibold text-on-surface-variant">
           {initiales(user.nom)}
         </div>

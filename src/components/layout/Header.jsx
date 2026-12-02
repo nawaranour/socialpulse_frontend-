@@ -9,7 +9,7 @@ export default function Header() {
           <button className="px-3 py-1 rounded-full bg-white shadow-sm">FR</button>
           <button className="px-3 py-1 rounded-full text-on-surface-variant">EN</button>
         </div>
-        <div className="p-0.5 rounded-full bg-linear-to-tr from-[#e1306c] via-[#f77737] to-[#fcaf45]">
+        <div className="p-0.5 rounded-full bg-gradient-to-tr from-[#e1306c] via-[#f77737] to-[#fcaf45]">
           <div className="w-8 h-8 rounded-full bg-primary border-2 border-white flex items-center justify-center">
             <span className="material-symbols-outlined text-white text-[18px]">person</span>
           </div>

@@ -4,11 +4,11 @@ export default function Erreur404() {
   return (
     <div className="relative bg-white rounded-3xl p-8 md:p-16 shadow-sm overflow-hidden text-center flex flex-col items-center">
       <div className="absolute inset-0 bg-[radial-gradient(#f0edec_1px,transparent_1px)] [bg-size:20px_20px] opacity-40 pointer-events-none" />
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 rounded-full bg-linear-to-tr from-[#d2e4ff]/50 to-[#ffd9df]/30 blur-3xl pointer-events-none" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 rounded-full bg-gradient-to-tr from-[#d2e4ff]/50 to-[#ffd9df]/30 blur-3xl pointer-events-none" />
 
       <div className="relative z-10 max-w-2xl mx-auto flex flex-col items-center gap-6">
         <div className="relative flex items-center justify-center mb-2">
-          <div className="p-0.75 rounded-full bg-linear-to-tr from-[#e1306c] via-[#f77737] to-[#fcaf45] shadow-lg">
+          <div className="p-0.75 rounded-full bg-gradient-to-tr from-[#e1306c] via-[#f77737] to-[#fcaf45] shadow-lg">
             <div className="w-24 h-24 rounded-full bg-white flex items-center justify-center border-4 border-white">
               <span className="material-symbols-outlined text-4xl text-on-surface-variant font-light">explore_off</span>
             </div>

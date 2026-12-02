@@ -72,7 +72,7 @@ export default function CreateUserModal({ ouvert, onFermer, onCreer }) {
             </button>
             <button
               type="submit"
-              className="bg-linear-to-tr from-[#e1306c] via-[#f77737] to-[#fcaf45] text-white px-5 py-2 rounded-full text-xs font-medium shadow-lg hover:opacity-95"
+              className="bg-gradient-to-tr from-[#e1306c] via-[#f77737] to-[#fcaf45] text-white px-5 py-2 rounded-full text-xs font-medium shadow-lg hover:opacity-95"
             >
               Créer et inviter
             </button>

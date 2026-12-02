@@ -1,0 +1,1 @@
+export const GRADIENT = "bg-gradient-to-r from-[#e1306c] via-[#e8503a] to-[#ee6a22]";

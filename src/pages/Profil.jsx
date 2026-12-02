@@ -70,7 +70,7 @@ export default function Profil() {
           <button
             type="button"
             onClick={() => setEnregistre(true)}
-            className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-3 rounded-full bg-linear-to-r from-[#E1306C] via-[#F77737] to-[#FCAF45] text-sm font-semibold text-white shadow-sm hover:shadow-md transition-all active:scale-[0.98]"
+            className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-3 rounded-full bg-gradient-to-r from-[#E1306C] via-[#F77737] to-[#FCAF45] text-sm font-semibold text-white shadow-sm hover:shadow-md transition-all active:scale-[0.98]"
           >
             <span className="material-symbols-outlined text-[18px]">check</span>
             Enregistrer les préférences

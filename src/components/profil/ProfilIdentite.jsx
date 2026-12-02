@@ -65,7 +65,7 @@ export default function ProfilIdentite({ profil, onSauver }) {
 
       <div className="flex flex-col md:flex-row items-start md:items-center gap-6 pt-2">
         <div className="relative shrink-0">
-          <div className="w-24 h-24 rounded-full p-0.75 bg-linear-to-tr from-[#E1306C] via-[#F77737] to-[#FCAF45] shadow-sm">
+          <div className="w-24 h-24 rounded-full p-0.75 bg-gradient-to-tr from-[#E1306C] via-[#F77737] to-[#FCAF45] shadow-sm">
             <div className="w-full h-full bg-white rounded-full flex items-center justify-center text-2xl font-light text-on-surface-variant">
               {initiales(profil.nom)}
             </div>
