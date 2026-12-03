@@ -1,0 +1,979 @@
+================================================================================
+SOCIALPULSE — SCÉNARIOS FONCTIONNELS DU FRONTEND
+================================================================================
+Application : SocialPulse (React + Vite + React Router + Tailwind)
+Langue d’interface : français (sélecteur FR/EN présent, traduction non branchée)
+Authentification : simulée (pas d’API, pas de garde de route réelle)
+Données : mocks / état local (pas de persistance serveur)
+
+CARTE DES ROUTES
+--------------------------------------------------------------------------------
+PUBLIC
+  /                         Accueil (MainLayout : header + footer)
+  /connexion                Connexion (page Login, mode connexion)
+  /inscription              Inscription (page Login, mode inscription)
+
+ESPACE APPLICATION (AppLayout : header + sidebar + ErrorBoundary)
+  /nouvelle-analyse         Import de fichier et lancement d’analyse
+  /mes-analyses             Liste des analyses
+  /analyses                 Redirection vers /mes-analyses
+  /tableau-de-bord          Tableau de bord (résumé)
+  /recommandations          Tester une publication (prédiction)
+  /prediction               Redirection vers /recommandations
+  /rapport                  Placeholder « Rapport »
+  /administration           Gestion des utilisateurs
+  /profil                   Gestion du profil
+  /erreurs                  Catalogue d’écrans d’erreur (démo)
+  /analyses/suivi           Progression de l’analyse
+  /analyses/nettoyage       Rapport de nettoyage
+  *                         Page 404 (NotFound dans AppLayout)
+
+PARCOURS UTILISATEUR GLOBAUX
+--------------------------------------------------------------------------------
+P0. Visiteur découvre le produit
+    Accueil → ancre « Comment ça marche » → ancre « Fonctionnalités » → Inscription
+
+P1. Inscription puis première analyse
+    Accueil → /inscription → (simulation succès) → /nouvelle-analyse
+    → dépôt CSV/XLSX → Lancer l’analyse → /analyses/suivi
+    → (progression 0→100 %) → Voir les résultats → /analyses/nettoyage
+    → Ouvrir l’analyse → /mes-analyses
+
+P2. Connexion d’un utilisateur existant
+    Accueil → Se connecter → /connexion → (simulation succès) → /nouvelle-analyse
+
+P3. Explorer les résultats
+    Sidebar → Mes analyses → Tableau de bord → Tester une publication → Rapport
+
+P4. Administrer l’espace
+    Sidebar → Administration → rechercher / filtrer / inviter / suspendre / supprimer
+
+P5. Gérer son compte
+    Header avatar → Profil  OU  Sidebar « Gestion du profil »
+    → identité, mot de passe, langue, thème
+
+P6. Page introuvable
+    URL inconnue (ex. /page-bidon) → 404 dans AppLayout → retour Mes analyses
+    ou Nouvelle analyse
+
+P7. Déconnexion
+    Sidebar « Déconnexion » ou menu avatar « Déconnexion » → /connexion
+    (aucune session réelle n’est détruite)
+
+NOTE : les routes d’espace applicatif sont accessibles SANS connexion.
+C’est un cas limite actuel (pas de protection de route).
+
+
+================================================================================
+MODULE 1 — NAVIGATION PUBLIQUE (MainLayout + Header + Footer)
+================================================================================
+Pages concernées : / uniquement pour le layout public.
+Composants : src/components/Header.jsx, src/layouts/MainLayout.jsx
+
+1.1 Header bureau (viewport md et plus)
+    - Clic logo / « SocialPulse » → / (accueil)
+    - Clic « Comment ça marche » → /#comment-ca-marche (scroll vers la section)
+    - Clic « Fonctionnalités » → /#fonctionnalites
+    - Clic « Se connecter » → /connexion
+    - Clic « Commencer » → /inscription
+
+1.2 Header mobile (viewport < md)
+    - Bouton burger : aria-label « Ouvrir le menu » / « Fermer le menu »
+    - Ouverture du panneau : liens Comment ça marche, Fonctionnalités,
+      Se connecter, Commencer
+    - Chaque lien du panneau ferme le menu (onClick setOpen false)
+    - Burger affiche icône menu ou close selon l’état
+    - Nav bureau et boutons bureau sont masqués (hidden md:flex)
+
+1.3 Footer
+    - Logo + nom SocialPulse (non cliquable)
+    - Liens « Mentions légales », « Politique de confidentialité »,
+      « Conditions d'utilisation » : href="#" (ancres vides, pas de page)
+    - Mention copyright « © 2026 SocialPulse. Tous droits réservés. »
+
+1.4 Cas limites Header/Footer
+    - Ancres depuis une autre page : /#comment-ca-marche charge l’accueil
+      puis tente le scroll (dépend du navigateur)
+    - Liens footer # : restent sur la même URL, pas de contenu légal
+    - Menu mobile ouvert + redimensionnement vers desktop : le panneau
+      mobile est masqué par CSS (md:hidden) mais l’état open peut rester true
+    - Accessibilité burger : aria-expanded suit l’état open
+
+
+================================================================================
+MODULE 2 — PAGE ACCUEIL (/)
+================================================================================
+Fichier : src/pages/Home.jsx
+Layout : MainLayout
+
+2.1 Affichage
+    - Badge « Prédicteur d'engagement pour réseaux sociaux »
+    - Titre hero « Testez vos publications avant de les poster. »
+    - Sous-texte produit
+    - Carte démo (compte fictif clara_atelier, engagement attendu Fort,
+      2 recommandations illustratives, mention « chiffres fictifs »)
+    - Images distantes Google (avatar + post) : succès ou image cassée
+      si URL indisponible
+    - Section 3 étapes : Importez / L’outil apprend / Testez et ajustez
+    - 4 cartes fonctionnalités : Tableau de bord, Analyse de sentiment,
+      Historique, Export PDF et Excel
+    - Bandeau valeur FR · EN
+    - CTA final « Créer un compte »
+
+2.2 Interactions / navigation
+    - Bouton « Commencer » (hero) → /inscription
+    - Bouton « Voir comment ça marche » → ancre #comment-ca-marche
+    - Bouton « Créer un compte » (bas de page) → /inscription
+
+2.3 Responsive
+    - Grille hero 1 colonne mobile / 12 cols desktop
+    - Titre plus petit en mobile (text-display-hero-mobile)
+    - Cartes étapes 1 / 3 colonnes
+    - Fonctionnalités 1 / 2 / 4 colonnes
+
+2.4 Cas limites
+    - Images externes bloquées (réseau, tracking) : alt texte présent
+    - prefers-reduced-motion : animation pulse du badge désactivée
+    - Page d’accueil n’a PAS de sidebar applicative
+
+
+================================================================================
+MODULE 3 — AUTHENTIFICATION (Login)
+================================================================================
+Fichier : src/pages/Login.jsx
+Routes : /connexion et /inscription (même composant)
+Pas de layout AppLayout (plein écran)
+
+3.1 Détection du mode
+    - pathname !== "/inscription" → mode connexion
+    - pathname === "/inscription" → mode inscription
+    - Onglets : Link vers /connexion et /inscription
+    - aria-current="page" sur l’onglet actif
+    - key du formulaire change (login/register) → reset des champs au
+      changement d’onglet
+
+3.2 Affichage connexion
+    - Titre « Ravi de vous revoir »
+    - Champs : email (required, type=email), mot de passe (required)
+    - Lien « Mot de passe oublié ? » href="#" (aucune page, aucun flux)
+    - Bouton « Se connecter »
+
+3.3 Affichage inscription
+    - Titre « Rejoindre SocialPulse »
+    - Champs : nom complet (required), email (required), mot de passe
+      (required, minLength=8, placeholder « Au moins 8 caractères »)
+    - Pas de lien mot de passe oublié
+    - Bouton « Créer mon compte »
+    - autoComplete name / email / new-password vs current-password
+
+3.4 Interactions mot de passe
+    - Bouton œil : afficher / masquer (type text vs password)
+    - aria-label « Afficher le mot de passe » / « Masquer le mot de passe »
+
+3.5 Soumission (handleSubmit) — simulation
+    - preventDefault
+    - status idle → loading (900 ms) → done (800 ms) → idle
+    - Pendant loading/done : bouton disabled (status !== "idle")
+    - Libellés : « Un instant… » puis « Connexion réussie » ou « Compte créé »
+    - Puis navigate("/nouvelle-analyse")
+    - AUCUNE vérification identifiants / email déjà utilisé
+    - AUCUN appel API
+
+3.6 Validations HTML natives
+    - Champs required : submit bloqué si vide
+    - type=email : format navigateur
+    - Inscription : minLength 8 sur le mot de passe
+    - Pas de validation custom (majuscule, chiffre, symbole) ici
+      (celle-ci existe seulement sur la page Profil)
+
+3.7 Navigation annexe
+    - Logo → /
+    - Pied de carte : message « Vos données restent privées »
+
+3.8 Cas limites / erreurs
+    - Soumission pendant loading : bouton déjà disabled
+    - Changement d’onglet pendant loading : nouveau form (key) mais
+      status du parent peut rester loading/done (état non reset)
+    - Mot de passe oublié : lien mort (#)
+    - Accès direct /inscription ou /connexion sans passer par l’accueil
+    - Après « succès », l’utilisateur n’est pas vraiment authentifié
+    - Double clic rapide : disabled après premier submit si idle→loading
+    - Email invalide : message natif du navigateur
+    - Mot de passe inscription < 8 caractères : message natif minLength
+    - Pas de message d’erreur métier (mauvais mot de passe, compte inexistant)
+
+
+================================================================================
+MODULE 4 — COQUE APPLICATION (AppLayout)
+================================================================================
+Fichier : src/layouts/AppLayout.jsx
+Hook thème : src/hooks/useTheme.js
+ErrorBoundary : src/components/layout/ErrorBoundary.jsx
+
+4.1 Header applicatif
+    - Logo → / (retour accueil public)
+    - Burger visible seulement < lg : ouvre/ferme sidebar
+      aria-label Ouvrir/Fermer le menu, aria-expanded
+    - Sélecteur langue FR / EN : change l’état visuel uniquement,
+      n’applique PAS de i18n (textes restent en français)
+    - Sélecteur thème clair / sombre :
+        * applique class "dark" sur <html>
+        * persiste localStorage clé "theme" = "light" | "dark"
+        * au chargement : valeur sauvée, sinon prefers-color-scheme
+        * script inline dans index.html évite le flash (FOUC)
+    - Avatar : ouvre menu Compte
+        * Profil → /profil (ferme le menu)
+        * Déconnexion → /connexion
+        * Clic extérieur → ferme le menu
+        * Touche Escape → ferme le menu
+        * aria-expanded sur le bouton
+
+4.2 Sidebar
+    Liens principaux :
+      /nouvelle-analyse     Nouvelle analyse
+      /mes-analyses         Mes analyses
+      /tableau-de-bord      Tableau de bord
+      /recommandations      Prédiction et recommandations
+      /rapport              Rapport
+    Liens bas :
+      /administration       Administration (badge Admin)
+      /profil               Gestion du profil
+      /connexion            Déconnexion (style danger)
+    - NavLink : état actif (barre primaire, fond, font-semibold)
+    - Clic d’un lien : closeSidebar (utile en mobile)
+    - Desktop lg+ : sidebar toujours visible (translate-x-0)
+    - Mobile : sidebar hors écran par défaut ; overlay noir/30
+      ferme au clic overlay
+
+4.3 Contenu
+    - Outlet wrappé par ErrorBoundary key=pathname
+    - Si un enfant throw : écran « Erreur dans cette page » + stack
+    - Changement de route reset l’ErrorBoundary (nouvelle key)
+
+4.4 Thème — cas limites
+    - localStorage indisponible (mode privé strict) : try/catch, thème
+      système utilisé, pas de crash
+    - Valeur localStorage inattendue : ignorée, fallback système
+    - Thème header AppLayout vs thème page Profil : deux états
+      indépendants (Profil ne pilote PAS useTheme / localStorage)
+    - Script index.html et hook peuvent diverger un instant au 1er paint
+
+4.5 Cas limites navigation coque
+    - /erreurs n’est PAS dans la sidebar (accès URL directe seulement)
+    - /analyses/suivi et /analyses/nettoyage pas dans la sidebar
+    - Lien Déconnexion n’efface pas de token
+    - Menu profil ouvert + clic Profil : menu se ferme
+    - Menu profil ouvert + Déconnexion : menu peut rester « logiquement »
+      ouvert en quittant AppLayout (composant démonté)
+    - Overlay sidebar : z-index 20, sidebar 30, header 40
+    - prefers-reduced-motion : transition sidebar désactivée
+
+
+================================================================================
+MODULE 5 — NOUVELLE ANALYSE (/nouvelle-analyse)
+================================================================================
+Fichier : src/pages/NewAnalysis.jsx
+Dépendance : papaparse
+Constantes : MAX_SIZE = 10 Mo, PREVIEW_ROWS = 5
+
+5.1 Affichage initial
+    - Titre / sous-titre
+    - Zone de dépôt (rôle button, tabIndex 0)
+    - Bouton « Lancer l’analyse » disabled tant que !file
+    - Pas d’aperçu, pas d’erreur
+
+5.2 Choix de fichier — interactions
+    - Clic zone → input file caché
+    - Clavier Enter ou Espace → même action
+    - Drag over : dragging=true (bordure primary, fond)
+    - Drag leave : dragging=false
+    - Drop : prend files[0] uniquement
+    - input accept=".csv,.xlsx"
+    - Après change : e.target.value="" pour permettre de re-choisir
+      le MÊME fichier
+
+5.3 Validations handleFile (ordre)
+    a) Pas de fichier (undefined) → return silencieux
+    b) Extension ni .csv ni .xlsx (insensible à la casse via toLowerCase)
+       → « Format non pris en charge. Choisissez un fichier .csv ou .xlsx. »
+    c) size === 0
+       → « Ce fichier est vide. Choisissez un fichier contenant vos publications. »
+    d) size > 10 Mo
+       → « Ce fichier est trop volumineux (X Ko/Mo). La taille maximale est de 10 Mo. »
+    e) .xlsx valide en taille : setFile, PAS d’aperçu
+       message « L'aperçu n'est pas disponible pour les fichiers Excel. »
+    f) .csv : Papa.parse header:true, skipEmptyLines:true
+         - headers.length < 2 OU data.length === 0
+           → « Aucune publication détectée. Vérifiez que la première ligne
+              contient les noms des colonnes. »
+         - sinon : preview 5 premières lignes + total
+         - error parseur → « Impossible de lire ce fichier. Vérifiez qu'il
+           s'agit d'un CSV valide. »
+
+5.4 Format de taille
+    - < 1 Mo : arrondi Ko, minimum affiché 1 Ko (même pour 1 octet
+      si on passait cette branche — mais 0 octets est rejeté avant)
+    - ≥ 1 Mo : X.X Mo
+
+5.5 Fichier accepté
+    - Nom (break-all), taille, éventuellement « N lignes »
+    - Pastille « Fichier prêt à être traité »
+    - Bouton « Changer de fichier » → reset file, preview, error
+    - Tableau aperçu CSV : headers + cellules String(row[h] ?? ""), truncate
+    - Scroll horizontal si beaucoup de colonnes
+    - Légende « Aperçu des N premières lignes »
+
+5.6 Lancer l’analyse
+    - launch() : navigate /analyses/suivi avec state
+      { fileName: file.name, rows: preview?.total ?? null }
+    - Pour xlsx : rows = null
+    - Bouton disabled si !file ou status==="loading"
+    - NOTE : status n’est jamais mis à "loading" dans le code actuel
+      (setStatus déclaré mais unused) → le libellé « Traitement en cours… »
+      n’apparaît pas
+
+5.7 Cas limites / erreurs fichier
+    - .CSV / .XLSX majuscules : OK (toLowerCase)
+    - .xls (ancien Excel) : rejeté (format non pris en charge)
+    - .csv.txt, fichier sans extension : rejeté
+    - Plusieurs fichiers droppés : seul le premier
+    - CSV 1 seule colonne : erreur « Aucune publication détectée »
+    - CSV headers OK mais 0 lignes data : même erreur
+    - CSV mal encodé / binaire nommé .csv : error Papa
+    - CSV avec lignes vides : skipEmptyLines
+    - Cellule undefined : affichée ""
+    - Fichier exactement 10 Mo : accepté (test > MAX_SIZE)
+    - Fichier 10 Mo + 1 octet : rejeté
+    - Re-sélection du même fichier : possible grâce au reset value
+    - Changer de fichier après erreur : reset() en début de handleFile
+      efface l’erreur précédente
+    - Accessibilité : focus-visible ring sur la zone
+    - Pas de contrôle des colonnes métier Date / Texte ici
+      (écran /erreurs documente ces colonnes à part)
+
+
+================================================================================
+MODULE 6 — SUIVI D’ANALYSE (/analyses/suivi)
+================================================================================
+Fichier : src/pages/AnalysisProgress.jsx
+
+6.1 Données d’entrée
+    - location.state.fileName (défaut « votre fichier »)
+    - location.state.rows (défaut null → pas de compteur publications)
+    - Accès DIRECT sans state : fallback ci-dessus (pas d’erreur)
+
+6.2 Progression simulée
+    - progress 0 → 100, +1 toutes les 250 ms (~25 s)
+    - clearInterval au unmount et quand done
+    - Étapes :
+        Vérification  end=25
+        Nettoyage     end=60
+        Analyse       end=100
+    - États étape : pending / active / done
+    - Dernière étape active : anneau % ; autres actives : spinner
+    - Done : check_circle
+    - Temps restant : (100-progress)*0.25 s, format « X s » ou « X min Y s »
+    - aria-valuenow sur progressbar
+
+6.3 Affichage selon état
+    - Badge live : « Traitement en cours » (pulse) puis « Terminé » (vert)
+    - Titre « Analyse en cours » / « Analyse terminée »
+    - Pendant : message « Vous pouvez quitter cette page, l'analyse continue
+      en arrière-plan. » (en réalité le timer s’arrête au unmount :
+      l’analyse NE continue PAS vraiment)
+    - Terminé : « Vos résultats sont prêts. » + lien « Voir les résultats »
+      → /analyses/nettoyage state={{ fileName }}
+    - Lien « Retour à Mes analyses » (haut) → /analyses → redirect /mes-analyses
+    - Lien « Retourner à mes analyses » (bas) → idem
+    - Cartes info : Traitement / Résultats / Temps estimé restant
+      (temps = « Terminé » si done)
+
+6.4 Cas limites
+    - Quitter la page avant 100 % : progression perdue (state local)
+    - Revenir : recommence à 0 %
+    - rows null (xlsx ou accès direct) : pas de « · N publications »
+    - fileName très long : truncate
+    - prefers-reduced-motion : pulse/spinner réduits
+    - Clic « Voir les résultats » seulement si done
+    - Lien haut « Retour à Mes analyses » pendant le run : stoppe le timer
+
+
+================================================================================
+MODULE 7 — RAPPORT DE NETTOYAGE (/analyses/nettoyage)
+================================================================================
+Fichier : src/pages/CleaningReport.jsx
+Données mock fixes : 1434 lignes, 14 doublons, 32 manquantes, 142 dates
+kept = 1434-14 = 1420, keptPercent arrondi
+
+7.1 Affichage
+    - Lien haut « Retour à Mes analyses » → en réalité /tableau-de-bord
+      (libellé incohérent avec la destination)
+    - Titre + nom de fichier si state.fileName, sinon « votre fichier »
+    - 3 métriques : Doublons / Valeurs manquantes / Dates
+    - Bloc « État du jeu de données » : N publications prêtes
+    - Anneau % publications conservées
+    - CTA « Ouvrir l’analyse » → /analyses → /mes-analyses
+    - Texte « résultats aussi disponibles dans Mes analyses »
+
+7.2 Cas limites
+    - Accès direct sans state : texte générique « votre fichier »
+    - Chiffres non liés au CSV réellement importé (toujours le mock)
+    - Aucune interaction sur les cartes (affichage seul)
+    - Lien retour mal étiqueté (Mes analyses vs Tableau de bord)
+
+
+================================================================================
+MODULE 8 — MES ANALYSES (/mes-analyses)
+================================================================================
+Fichiers : src/pages/MesAnalyses.jsx
+           src/components/analyses/MetricCard.jsx
+           src/components/analyses/AnalysisRow.jsx
+           src/components/analyses/StatusBadge.jsx
+           src/data/analyses.js
+Alias : /analyses redirige ici (replace)
+
+8.1 Métriques (toujours visibles, même en état vide)
+    - Taux d'engagement moyen 4.82%  delta +1.4%  barre 75%
+    - Vidéos traitées 1 240
+    - Fiabilité prédictive 98.4%
+
+8.2 Onglets / simulation
+    - « Analyses récentes (3) » → vide=false, liste = analyses mock
+    - « Simuler état vierge » → vide=true, liste = []
+    - Pastille « Filtre : Tout afficher » : NON cliquable (pas de filtre réel)
+
+8.3 Liste non vide (3 lignes mock)
+    1. campagne_printemps.csv  Terminée
+    2. reels_ete.xlsx          En cours (72%)
+    3. bilan_annuel.csv        Terminée
+    Colonnes : Jeu de données & Source / Date d'exécution / Statut / Action
+    - Bouton « Ouvrir » : AUCUN onClick, AUCUNE navigation
+    - Pied : « Rétention des données : 180 jours calendaires »
+    - « Exporter l'historique complet » : curseur pointer, PAS d’action
+
+8.4 État vide
+    - Icône cloud_upload
+    - « Aucune analyse pour le moment »
+    - Invitation à importer (pas de bouton vers /nouvelle-analyse)
+
+8.5 Bandeau bas
+    - Texte moteur d’apprentissage / recommandation personnalisée
+    - Pas d’action
+
+8.6 Cas limites
+    - Noms de fichiers longs : truncate
+    - Statut inconnu : StatusBadge traite tout sauf 'terminee' comme
+      « En cours (progression%) » — si progression undefined → « En cours (undefined%) »
+    - Export et Ouvrir : interactions visuelles seulement
+    - Métriques ne changent pas en état vierge (incohérence possible)
+    - Pas de tri, pagination, recherche
+    - Redirection /analyses conserve l’historique replace
+
+
+================================================================================
+MODULE 9 — TABLEAU DE BORD (/tableau-de-bord)
+================================================================================
+Fichier : src/pages/Dashboard.jsx
+Données 100 % mock, mention « chiffres fictifs »
+
+9.1 Navigation interne
+    - Onglet « Résumé » (page courante, span aria-current)
+    - Lien « Tester une publication » → /recommandations
+
+9.2 Contenu affiché (lecture seule)
+    - Dernière mise à jour « il y a 12 minutes » (masqué < md)
+    - 4 KPI : Vues moyennes, Taux d'engagement, Meilleur format, Fréquence
+    - Courbe SVG engagement Mars–Juin 2024 + labels dates + insight mai
+    - Publication vedette « Collection Éco-Printemps »
+    - Sentiment : 72% Positif / 22% Neutre / 6% Négatif, 18450 commentaires
+    - 3 cartes « Ce qui marche chez vous » : horaire, hashtags, longueur texte
+
+9.3 Interactions
+    - Aucune (pas de filtre période, pas de drill-down)
+    - Barre sentiment : title natif au survol des segments
+
+9.4 Accessibilité
+    - Courbe role="img" aria-label
+    - Sentiment role="img" aria-label pourcentages
+
+9.5 Cas limites
+    - Données jamais vides (pas d’état « pas encore d’analyse »)
+    - Responsive : grilles 1/2/4 et 8+4 colonnes
+    - Cohérence avec TestPost : mêmes règles métier approximatives
+      (150 car., 3–5 hashtags, mercredi/dimanche 18h–20h)
+
+
+================================================================================
+MODULE 10 — PRÉDICTION / TESTER UNE PUBLICATION (/recommandations)
+================================================================================
+Fichier : src/pages/TestPost.jsx
+Alias : /prediction → /recommandations
+Règles locales (pas d’API) :
+  score de base 5
+  + longueur légende : ≤150 → +1.8 ; ≤300 → +0.9 ; sinon +0.2
+  + hashtags : 3–5 → +1.4 ; >5 → +0.6 ; >0 → +0.7 ; 0 → +0
+  + créneau : mer-1830 et dim-1900 +1.2 (best) ; autres +0.4
+  score plafonné à 9.9
+Niveaux : ≥7.5 Fort / ≥5.5 Moyen / sinon Faible
+MAX_CAPTION = 150
+Hashtags : regex /#[\p{L}\p{N}_]+/gu
+
+10.1 Navigation
+    - Lien « Résumé » → /tableau-de-bord
+    - Onglet courant « Tester une publication »
+
+10.2 Formulaire
+    - Légende (textarea) : compteur trim().length / 150, rouge si > 150
+      (le texte n’est PAS tronqué, on peut dépasser)
+    - Hashtags (input) : compteur « N détecté(s) »
+    - Format Image / Vidéo (aria-pressed) : n’entre PAS dans computeScore
+    - Créneau select : 5 slots, best marqués « (recommandé) »
+      défaut : mer-1230 (pas un best)
+    - Submit disabled si légende vide (trim) OU status loading
+    - Libellé bouton : « Évaluer le potentiel » puis « Réévaluer le potentiel »
+
+10.3 Soumission
+    - handleSubmit preventDefault
+    - Si caption.trim() vide : ne lance pas (disabled)
+    - runEvaluation : loading 500 ms puis setResult
+    - previous score mémorisé pour delta
+
+10.4 Aperçu live (indépendant du résultat)
+    - Placeholder image vs vidéo selon form.media
+    - Texte + hashtags en temps réel
+    - Légende vide → « Votre texte apparaîtra ici… »
+
+10.5 Panneau résultat
+    Vide : CTA « Testez avant de publier »
+    Après évaluation :
+      - Verdict Fort/Moyen/Faible + score / 10
+      - Si formulaire modifié depuis le dernier résultat : bandeau stale
+        « Cliquez sur Réévaluer… »
+      - Delta si previous !== null et delta !== 0
+      - Liste de conseils filtrée gain > 0
+      - 0 conseil : « Rien à améliorer »
+      - Conseils possibles :
+          caption trop longue
+          tags < 3 (0 vs quelques)
+          tags > 5  → bouton « Appliquer ce conseil » (trimTags : 5 premiers)
+          slot non best → « Appliquer » met mer-1830 puis réévalue
+      - Appliquer disabled pendant loading
+    - Disclaimer : estimation provisoire
+
+10.6 Cas limites / validations
+    - Légende espaces seuls : trim → bouton disabled
+    - Légende 151+ car. : compteur erreur + conseil raccourcir
+    - Légende 151–300 vs >300 : scores différents
+    - Hashtags sans # : 0 détecté
+    - Hashtags unicode (#été) : \p{L} OK
+    - Hashtags collés : selon regex
+    - Plus de 5 hashtags : conseil trim + action
+    - Format vidéo : aperçu change, score identique
+    - Réévaluation identique : delta 0 → bandeau delta masqué
+    - Stale : modifier caption/hashtags/slot après résultat
+      (changer media NE rend PAS stale)
+    - Double submit : disabled pendant 500 ms
+    - Plafond 9.9
+    - applyTip trimTags puis runEvaluation avec next state
+    - Page sans résultat persisté au refresh
+    - aria-live="polite" sur colonne droite
+
+
+================================================================================
+MODULE 11 — RAPPORT PLACEHOLDER (/rapport)
+================================================================================
+Fichier : src/pages/Placeholder.jsx
+    - Titre « Rapport »
+    - Texte « Cette page sera construite prochainement. »
+    - Aucune interaction
+    - Accessible via sidebar
+
+Fonctionnalités promises ailleurs mais absentes ici :
+    - Export PDF
+    - Export Excel
+    (mentionnées sur l’accueil)
+
+
+================================================================================
+MODULE 12 — ADMINISTRATION (/administration)
+================================================================================
+Fichiers :
+  src/pages/Administration.jsx
+  src/components/admin/UserFilters.jsx
+  src/components/admin/UserRow.jsx
+  src/components/admin/UserAvatar.jsx
+  src/components/admin/RoleBadge.jsx
+  src/components/admin/UserStatusBadge.jsx
+  src/components/admin/CreateUserModal.jsx
+  src/components/admin/Toast.jsx
+  src/data/utilisateurs.js
+
+Données initiales : 6 utilisateurs
+  Camille Laurent     Administrateur  actif    propriétaire (badge verified)
+  Julien Mercier      Analyste        actif
+  Sara El Amrani      Analyste        actif
+  Alexandre Leroux    Membre          actif
+  Marie Curie-Vidal   Membre          inactif
+  Thomas Dupond       Administrateur  actif    avatar type 'admin'
+
+12.1 Recherche
+    - Input « Rechercher un membre... »
+    - Filtre insensible à la casse sur nom + email + rôle
+    - Trim du terme
+    - Terme vide : pas de filtre recherche
+
+12.2 Filtres statut (compteurs dynamiques)
+    - Tous / Actifs / Inactifs avec effectifs
+    - Combinables avec rôle
+
+12.3 Filtre rôle
+    - Select : Tous les rôles / Administrateur / Analyste / Membre
+
+12.4 Tableau
+    - Colonnes Utilisateur, Email, Rôle, Statut, Actions
+    - Ligne inactive : opacity-80, avatar grisé
+    - Propriétaire : anneau gradient + icône verified
+    - Avatar admin : icône manage_accounts
+    - Autres : initiales (2 premières lettres des mots du nom)
+    - Actions :
+        Actif → « Suspendre » : statut inactif, connexion
+          « Compte mis en pause », toast « Utilisateur suspendu avec succès »
+          (avertissement=true, icône info orange)
+        Inactif → « Réactiver » : actif, connexion « Compte réactivé »,
+          toast sans avertissement
+        « Supprimer » : retire de la liste, toast « {nom} a été supprimé »
+          (avertissement)
+    - Aucune confirmation avant supprimer / suspendre
+    - État local seulement (refresh = données initiales)
+
+12.5 État liste vide (filtres)
+    - « Aucun utilisateur ne correspond à votre recherche. »
+    - Compteur pied : « Affichage de 0 utilisateurs sur N »
+
+12.6 Pagination
+    - « Page 1 » affichée
+    - Boutons chevron gauche/droite DISABLED (pas de pages réelles)
+
+12.7 Modal création
+    - Ouverture : « Créer un utilisateur »
+    - Fermeture : bouton X, Annuler, (pas de clic overlay prévu)
+    - Champs required : prénom, nom, email (type email), rôle
+      défaut rôle Membre
+    - Options rôle : Membre / Analyste / Administrateur
+    - Submit : nouvel id Date.now(), nom « prenom nom », statut actif,
+      connexion « Invitation en attente », avatar 'initiales'
+      insertion en tête de liste, fermeture modal, reset form,
+      toast « {prenom} {nom} a été invité »
+    - Pas de contrôle email déjà existant
+    - Pas d’envoi d’email réel
+    - Overlay backdrop, z-50
+
+12.8 Toast
+    - Bas-droite, 2600 ms, pointer-events-none
+    - Visible translate-y-0 / caché translate-y-16
+    - Nouveau toast remplace le précédent (un seul timer, pas de clear
+      de l’ancien timeout si actions rapides → le 1er timeout peut
+      masquer le 2e trop tôt) CAS LIMITE
+
+12.9 Cas limites admin
+    - Recherche « admin » matche le rôle Administrateur
+    - Espaces dans la recherche : trim
+    - Suspendre puis filtrer Actifs : la ligne disparaît
+    - Supprimer le dernier utilisateur visible
+    - Supprimer tout le monde : table vide + compteurs 0
+    - Créer avec email invalide : bloqué HTML5
+    - Prénom/nom vides : bloqué required
+    - Modal ouvert + scroll fond : pas de lock body
+    - Pas de garde « seul admin » : n’importe qui peut ouvrir /administration
+    - Initiales nom composé 3 mots : 2 premières seulement
+    - Pas d’édition inline (email, rôle) hors création
+
+
+================================================================================
+MODULE 13 — PROFIL (/profil)
+================================================================================
+Fichiers :
+  src/pages/Profil.jsx
+  src/components/profil/ProfilIdentite.jsx
+  src/components/profil/SecuriteCard.jsx
+  src/components/profil/PasswordField.jsx
+  src/components/profil/PreferencesCard.jsx
+  src/components/profil/LangueSelector.jsx
+  src/components/profil/ThemeSelector.jsx
+  src/data/profil.js
+
+Profil mock : Camille Roche, camille.roche@agence-stride.fr,
+rôle Responsable Social Media, SSO active, synchro « Aujourd'hui, 14:32 »
+
+13.1 En-tête
+    - Fil d’Ariane « Espace de travail / Gestion du profil » (non cliquable)
+    - « Dernière synchronisation : {profil.synchro} »
+
+13.2 Identité
+    Affichage : avatar initiales, nom, identifiant, email, SSO, rôle, accès
+    - Bouton Modifier → mode édition (brouillon = profil)
+    - Champs éditables : nom, email (type email)
+    - Rôle NON éditable
+    - Annuler : quitte l’édition SANS sauver (brouillon jeté)
+      (si on réouvre, brouillon réinitialisé depuis profil)
+    - Enregistrer : onSauver(brouillon), ferme l’édition
+    - Initiales avatar basées sur profil.nom (pas le brouillon tant
+      que non sauvé — avatar utilise profil.nom)
+    - Pas de required / validation nom vide ou email hors submit HTML
+      (pas de <form>, donc email invalide possible)
+
+13.3 Sécurité / mot de passe
+    Règle motDePasseValide :
+      length >= 8 ET une majuscule ET un chiffre ET un symbole [^A-Za-z0-9]
+    - Champs actuel + nouveau, chacun avec œil afficher/masquer
+    - Clic « Mettre à jour le mot de passe » :
+        * actuel vide → erreur « Saisissez votre mot de passe actuel. »
+        * nouveau invalide → message règles
+        * sinon succès, vide les deux champs
+    - Aucune vérif que « actuel » est le vrai mot de passe
+    - Pas de confirmation « répéter le nouveau mot de passe »
+    - Pas de disable bouton si champs vides (clic possible)
+
+13.4 Préférences
+    Langue : FR (Interface et rapports) / EN (International metrics)
+      — change l’état, PAS les textes de l’app
+    Thème : clair / sombre — état local page Profil UNIQUEMENT
+      — n’appelle PAS useTheme, n’ajoute PAS .dark
+      — donc le thème Profil peut diverger du toggle header AppLayout
+
+13.5 Barre d’actions globale
+    - Message info par défaut
+    - « Enregistrer les préférences » → enregistre=true, message succès
+      (ne persiste PAS langue/thème, n’applique PAS le thème)
+    - « Réinitialiser » → langue fr, theme light, enregistre=false
+      (ne remet PAS l’identité ni les mots de passe)
+    - Changer langue ou thème remet enregistre=false
+
+13.6 Cas limites profil
+    - Nom vide en édition puis Enregistrer : avatar initiales "" 
+    - Email sans @ : possible (pas de form submit)
+    - Annuler après modifications : perdu
+    - Deux PasswordField : visibilité indépendante
+    - Nouveau mdp « Password1! » : valide
+    - Nouveau mdp « password1! » : invalide (pas de majuscule)
+    - Nouveau mdp « Password! » : invalide (pas de chiffre)
+    - Nouveau mdp « Password1 » : invalide (pas de symbole)
+    - Nouveau mdp 7 car. valides sinon : invalide
+    - Actuel rempli + nouveau invalide : message nouveau
+    - Succès puis nouvel essai : retour précédent remplacé
+    - SSO affiché comme actif : pas d’action
+    - Pas de photo de profil uploadable
+
+
+================================================================================
+MODULE 14 — ÉCRANS D’ERREUR
+================================================================================
+
+14.1 Catalogue /erreurs (src/pages/Erreurs.jsx)
+    - Onglet « Erreur de fichier » (défaut)
+    - Onglet « Page introuvable (404) »
+    - Badge « Diagnostic système • Prêt »
+    - Lien mailto:support@socialpulse.io
+    - Non listé dans la sidebar
+
+14.2 Erreur de fichier (composant ErreurFichier)
+    - Colonnes obligatoires Date + Texte ou légende
+    - Aperçu modèle CSV 3 lignes exemples
+    - Badge « 2 requis »
+    - Formats .CSV, .XLSX ou export natif Meta
+    - CTA « Réimporter un fichier » → /nouvelle-analyse
+    - NOTE : NewAnalysis ne redirige PAS automatiquement vers cet écran
+      en cas d’erreur de colonnes (messages locaux seulement)
+
+14.3 404 composant (Erreur404) — aussi utilisé par NotFound
+    - Message page introuvable / données non perdues
+    - CTA « Retour vers Mes analyses » → /mes-analyses
+    - Suggestions : Synthèses récentes → /mes-analyses
+      Nouveau rapport → /nouvelle-analyse
+
+14.4 Route catch-all AppLayout
+    - Toute URL non déclarée sous l’app (ex. /foo, /rapport/xyz)
+      → NotFound + chrome AppLayout (sidebar visible)
+    - /connexion et /inscription et / ne passent PAS par ce catch-all
+
+14.5 ErrorBoundary
+    - Erreur JS de rendu d’une page : carte rouge, message String(erreur)
+    - Reset en changeant de route (key=pathname)
+    - Ne catch PAS les erreurs async (setTimeout, parse Papa déjà géré)
+    - Composant analyses/ErrorBoundary.jsx existe aussi mais n’est
+      PAS branché dans App.jsx
+
+
+================================================================================
+MODULE 15 — RESPONSIVE, THÈME, ACCESSIBILITÉ TRANSVERSES
+================================================================================
+
+15.1 Breakpoints utilisés
+    - sm, md, lg, xl selon pages
+    - Header public : menu burger < md
+    - AppLayout sidebar tiroir < lg
+    - Tableaux admin / analyses : overflow-x-auto
+
+15.2 Thème sombre
+    - Variables CSS :root vs .dark dans index.css
+    - Couleurs Tailwind rgb(var(--token) / alpha)
+    - Pages Nour (Mes analyses, Admin, Profil, Erreurs) utilisent
+      souvent bg-white : restent claires même en .dark
+
+15.3 Accessibilité
+    - Material Symbols pour icônes
+    - Plusieurs aria-label / aria-pressed / aria-current / aria-live
+    - Focus visible rings (login, dropzone, champs)
+    - Skip-link absent
+    - Contraste : dépend du thème
+    - html lang="fr" translate="no"
+
+15.4 index.html
+    - Favicon /fonts Outfit + Plus Jakarta Sans + Material Symbols
+    - Script thème anti-FOUC
+    - Title « SocialPulse – Testez vos publications avant de les poster »
+
+
+================================================================================
+MODULE 16 — CAS LIMITES TRANSVERSES & DETTES CONNUES
+================================================================================
+
+16.1 Auth
+    - Pas de token, pas de PrivateRoute
+    - Toutes les pages app ouvertes anonymement
+    - Login succès toujours, vers /nouvelle-analyse uniquement
+      (pas vers la page d’origine)
+
+16.2 Données
+    - Mocks ; F5 remet l’admin/profil/analyses
+    - CleaningReport / Dashboard indépendants du fichier uploadé
+    - Progress « arrière-plan » non réel
+
+16.3 Incohérences de navigation / libellés
+    - CleaningReport « Retour à Mes analyses » → /tableau-de-bord
+    - AnalysisProgress et CleaningReport CTA « /analyses » OK via redirect
+    - Sidebar Nour (Layout.jsx) non utilisée ; liens /prediction
+      existent encore dans ce fichier mort
+    - /erreurs orphelin
+    - Footer légal vide (#)
+    - Mot de passe oublié vide (#)
+    - Bouton Ouvrir analyses inerte
+    - Export historique inerte
+    - Rapport placeholder
+    - Langue header vs langue profil vs i18n réel : 3 niveaux décoratifs
+    - Thème header vs thème profil : 2 systèmes
+    - NewAnalysis status loading jamais activé
+    - Toast admin : timers qui se chevauchent
+
+16.4 Fichiers / imports
+    - Nested dossier frontend/ = starter Vite inutilisé
+    - axios, lucide-react, recharts installés, non utilisés
+    - Deux Header.jsx (public vs layout Nour)
+    - Deux ErrorBoundary
+
+16.5 Parcours métier incomplets (promis UI, non implémentés)
+    - Entraînement modèle réel / FastAPI
+    - Export PDF / Excel
+    - Filtres dashboard
+    - Ouvrir une analyse existante
+    - Pagination admin
+    - Invitation e-mail réelle
+    - Garde rôle Administrateur
+    - Mot de passe oublié
+    - Pages légales
+    - Upload média réel (image/vidéo) dans TestPost
+    - Validation colonnes Date/Texte à l’import (seulement écran démo)
+
+
+================================================================================
+MATRICE DE NAVIGATION (clics → destinations)
+================================================================================
+Origine                         Action                              Destination
+--------------------------------------------------------------------------------
+Header public logo              clic                                /
+Header public                   Comment ça marche                   /#comment-ca-marche
+Header public                   Fonctionnalités                     /#fonctionnalites
+Header public                   Se connecter                        /connexion
+Header public                   Commencer                           /inscription
+Home hero                       Commencer                           /inscription
+Home hero                       Voir comment ça marche              #comment-ca-marche
+Home CTA bas                    Créer un compte                     /inscription
+Login logo                      clic                                /
+Login onglet                    Connexion                           /connexion
+Login onglet                    Inscription                         /inscription
+Login succès                    timeout                             /nouvelle-analyse
+Login                           Mot de passe oublié                 # (aucune)
+AppLayout logo                  clic                                /
+AppLayout sidebar               Nouvelle analyse                    /nouvelle-analyse
+AppLayout sidebar               Mes analyses                        /mes-analyses
+AppLayout sidebar               Tableau de bord                     /tableau-de-bord
+AppLayout sidebar               Prédiction…                         /recommandations
+AppLayout sidebar               Rapport                             /rapport
+AppLayout sidebar               Administration                      /administration
+AppLayout sidebar               Gestion du profil                   /profil
+AppLayout sidebar               Déconnexion                         /connexion
+AppLayout menu avatar           Profil                              /profil
+AppLayout menu avatar           Déconnexion                         /connexion
+URL                             /analyses                           /mes-analyses
+URL                             /prediction                         /recommandations
+NewAnalysis                     Lancer l’analyse                    /analyses/suivi + state
+AnalysisProgress                Voir les résultats                  /analyses/nettoyage + fileName
+AnalysisProgress                Retour Mes analyses                 /analyses → /mes-analyses
+CleaningReport                  Retour (libellé Mes analyses)       /tableau-de-bord
+CleaningReport                  Ouvrir l’analyse                    /analyses → /mes-analyses
+Dashboard                       Tester une publication              /recommandations
+TestPost                        Résumé                              /tableau-de-bord
+Erreurs                         Réimporter                          /nouvelle-analyse
+Erreurs                         mailto support                      client mail
+404                             Retour Mes analyses                 /mes-analyses
+404                             Nouveau rapport                     /nouvelle-analyse
+Toute URL inconnue (app)        catch-all                           NotFound
+
+
+================================================================================
+CHECKLIST DE SCÉNARIOS DE TEST SUGGÉRÉE (PRIORITÉ)
+================================================================================
+SMOKE
+  [ ] Accueil s’affiche, liens inscription/connexion
+  [ ] Inscription : champs + succès simulé + arrivée nouvelle analyse
+  [ ] Connexion : idem
+  [ ] Sidebar : tous les liens principaux
+  [ ] Thème clair/sombre header (localStorage + classe dark)
+  [ ] 404 URL inconnue
+
+IMPORT
+  [ ] CSV valide → aperçu 5 lignes + lancer
+  [ ] XLSX valide → pas d’aperçu + lancer (rows null)
+  [ ] .pdf / .xls / vide / >10Mo / CSV 1 colonne / CSV corrompu
+  [ ] Drag-and-drop + clavier + re-sélection même fichier
+  [ ] Changer de fichier
+
+PIPELINE ANALYSE
+  [ ] Suivi 0→100 %, boutons pendant/après
+  [ ] Accès direct /analyses/suivi sans state
+  [ ] Nettoyage avec et sans fileName
+  [ ] Redirect /analyses
+
+MÉTIERS
+  [ ] Mes analyses liste / état vide simulé / Ouvrir inerte
+  [ ] Dashboard lecture
+  [ ] TestPost : vide, court, long, 0/3/6 hashtags, slots, apply tip,
+      stale, image/vidéo, réévaluer, delta
+  [ ] Admin : search, filtres, suspendre, réactiver, supprimer, créer,
+      liste vide, toast
+  [ ] Profil : edit/annuler/sauver, mdp règles, langue, reset, enregistrer
+  [ ] /erreurs deux onglets + mailto
+  [ ] /rapport placeholder
+  [ ] Mobile : burger public, drawer app, overlay
+
+NÉGATIFS / LIMITES
+  [ ] Pages app sans être « connecté »
+  [ ] Refresh perd admin/profil
+  [ ] Deux systèmes de thème
+  [ ] Login onglet pendant loading
+  [ ] Toast admin actions rapides
+
+================================================================================
+Fin du document
+================================================================================
+)
