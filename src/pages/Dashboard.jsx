@@ -5,7 +5,7 @@ import useCurrentAnalysis from "../hooks/useCurrentAnalysis";
 import { analysesApi, errorMessage } from "../api/client";
 import AnalysisPicker from "../components/common/AnalysisPicker";
 import { ErrorState, Loader, NoAnalysis, Notice } from "../components/common/States";
-import { date, mediaLabel, num, pct, relative, shortDate, signedPct } from "../utils/format";
+import { fileDate, mediaLabel, num, pct, relative, shortDate, signedPct } from "../utils/format";
 
 const SENTIMENT = {
   positive: { label: "Positif", bar: "bg-primary-container", text: "Score de sentiment ≥ 0,05" },
@@ -59,19 +59,30 @@ export default function Dashboard() {
   const [dash, setDash] = useState(null);
   const [series, setSeries] = useState(null);
   const [loadError, setLoadError] = useState("");
+  const [seriesError, setSeriesError] = useState("");
 
   const id = analysis?.id;
 
   useEffect(() => {
     if (!id) return;
+    let stale = false; // réponse arrivée après un changement d'analyse ou de plateforme : ignorée
     setDash(null);
     setLoadError("");
-    analysesApi.dashboard(id, platform).then(setDash).catch((err) => setLoadError(errorMessage(err)));
+    analysesApi.dashboard(id, platform)
+      .then((d) => !stale && setDash(d))
+      .catch((err) => !stale && setLoadError(errorMessage(err)));
+    return () => { stale = true; };
   }, [id, platform]);
 
   useEffect(() => {
     if (!id) return;
-    analysesApi.timeseries(id, granularity, platform).then(setSeries).catch(() => setSeries(null));
+    let stale = false;
+    setSeries(null);
+    setSeriesError("");
+    analysesApi.timeseries(id, granularity, platform)
+      .then((s) => !stale && setSeries(s))
+      .catch((err) => !stale && setSeriesError(errorMessage(err)));
+    return () => { stale = true; };
   }, [id, granularity, platform]);
 
   if (loading) return <Loader label="Chargement de vos analyses…" />;
@@ -172,7 +183,7 @@ export default function Dashboard() {
                 </div>
                 <div className="flex items-center gap-space-sm">
                   <span className="bg-surface-container-low px-3 py-1 rounded-full text-on-surface-variant font-label-inline text-label-inline">
-                    {date(dash.overview.period_start)} – {date(dash.overview.period_end)}
+                    {fileDate(dash.overview.period_start)} – {fileDate(dash.overview.period_end)}
                   </span>
                   <div className="flex bg-surface-container-low rounded-full p-0.5" role="group" aria-label="Granularité">
                     {[["week", "Semaine"], ["month", "Mois"]].map(([v, l]) => (
@@ -199,12 +210,14 @@ export default function Dashboard() {
                       <YAxis tickFormatter={(v) => (isRate ? `${num(v, 0)} %` : num(v))} tick={{ fontSize: 11 }} stroke="rgb(var(--on-surface-variant))" width={60} />
                       <Tooltip
                         formatter={(v) => [fmtTarget(v), isRate ? "Taux moyen" : "Interactions"]}
-                        labelFormatter={(l) => `${granularity === "week" ? "Semaine" : "Mois"} du ${date(l)}`}
+                        labelFormatter={(l) => `${granularity === "week" ? "Semaine" : "Mois"} du ${fileDate(l)}`}
                         contentStyle={{ borderRadius: 12, border: "none", fontSize: 12 }}
                       />
                       <Area type="monotone" dataKey="value" stroke="#da2a67" strokeWidth={2.5} fill="url(#areaGradient)" />
                     </AreaChart>
                   </ResponsiveContainer>
+                ) : seriesError ? (
+                  <ErrorState message={seriesError} />
                 ) : (
                   <Loader label="Chargement de la courbe…" />
                 )}
@@ -230,10 +243,10 @@ export default function Dashboard() {
                         {[dash.featured_post.platform, mediaLabel(dash.featured_post.media_type)].filter(Boolean).join(" · ")}
                       </span>
                       <div className="font-body-md text-body-md text-on-surface font-medium truncate">
-                        {dash.featured_post.caption || dash.featured_post.topic || `Publication du ${date(dash.featured_post.published_at)}`}
+                        {dash.featured_post.caption || dash.featured_post.topic || `Publication du ${fileDate(dash.featured_post.published_at)}`}
                       </div>
                       <div className="font-body-sm text-body-sm text-on-surface-variant">
-                        {date(dash.featured_post.published_at)} · {isRate ? pct(dash.featured_post.engagement_rate, 2) : num(dash.featured_post.interactions)}
+                        {fileDate(dash.featured_post.published_at)} · {isRate ? pct(dash.featured_post.engagement_rate, 2) : num(dash.featured_post.interactions)}
                       </div>
                     </div>
                   </div>

@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import MetricCard from '../components/analyses/MetricCard'
 import AnalysisRow from '../components/analyses/AnalysisRow'
 import { analysesApi, errorMessage } from '../api/client'
 import { EmptyState, ErrorState, Loader } from '../components/common/States'
 import { GRADIENT } from '../constants'
-import { num, pct } from '../utils/format'
+import { num, pct, signedPct } from '../utils/format'
 
 const FILTRES = [
   { cle: '', label: 'Toutes' },
@@ -24,7 +24,7 @@ function buildMetrics(stats) {
       couleur: 'text-primary',
       sousTexte: 'sur vos analyses terminées',
       sousClasse: 'text-on-surface-variant',
-      progression: stats.avg_engagement_rate != null ? Math.min(100, stats.avg_engagement_rate * 4) : 0,
+      progression: stats.avg_engagement_rate != null ? Math.min(100, stats.avg_engagement_rate) : 0,
       barre: 'bg-gradient-to-r from-[#e1306c] to-[#f77737]',
     },
     {
@@ -39,7 +39,7 @@ function buildMetrics(stats) {
     },
     {
       label: 'Fiabilité prédictive',
-      valeur: model?.improvement_vs_baseline_pct != null ? `+${num(model.improvement_vs_baseline_pct, 1)} %` : '—',
+      valeur: signedPct(model?.improvement_vs_baseline_pct),
       icone: 'verified',
       couleur: 'text-tertiary',
       sousTexte: model
@@ -48,7 +48,7 @@ function buildMetrics(stats) {
           : 'modèle non fiable'
         : 'aucun modèle entraîné',
       sousClasse: model?.reliable ? 'text-[#00875a]' : 'text-on-surface-variant',
-      progression: model?.improvement_vs_baseline_pct > 0 ? Math.min(100, model.improvement_vs_baseline_pct * 3) : 0,
+      progression: model?.improvement_vs_baseline_pct > 0 ? Math.min(100, model.improvement_vs_baseline_pct) : 0,
       barre: 'bg-gradient-to-r from-[#f77737] to-[#fcaf45]',
     },
   ]
@@ -60,12 +60,16 @@ export default function MesAnalyses() {
   const [error, setError] = useState('')
   const [deleting, setDeleting] = useState(false)
 
+  const derniere = useRef(0) // seule la dernière demande compte (changement rapide de filtre)
+
   const load = useCallback(async () => {
+    const demande = ++derniere.current
     setError('')
     try {
-      setData(await analysesApi.list(filtre))
+      const reponse = await analysesApi.list(filtre)
+      if (demande === derniere.current) setData(reponse)
     } catch (err) {
-      setError(errorMessage(err))
+      if (demande === derniere.current) setError(errorMessage(err))
     }
   }, [filtre])
 

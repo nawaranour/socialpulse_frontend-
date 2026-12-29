@@ -35,9 +35,16 @@ export function date(value, withTime = false) {
   });
 }
 
+// Dates lues dans le fichier importé : affichées telles quelles, sans décalage de fuseau horaire
+// (sinon une publication du 31 à 23 h 30 s'afficherait au 1er).
+export function fileDate(value) {
+  if (!value) return DASH;
+  return new Date(value).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
 export function shortDate(value) {
   if (!value) return DASH;
-  return new Date(value).toLocaleDateString("fr-FR", { day: "2-digit", month: "short" });
+  return new Date(value).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", timeZone: "UTC" });
 }
 
 export function time(value) {

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { GRADIENT } from "../constants";
 import { analysesApi, errorMessage } from "../api/client";
 import { ErrorState, Loader } from "../components/common/States";
-import { date, num } from "../utils/format";
+import { fileDate, num } from "../utils/format";
 
 const fmt = (n) => num(n);
 
@@ -21,13 +21,15 @@ function buildMetrics(r) {
     },
     {
       label: "Valeurs manquantes",
-      value: r.missing_metrics_removed + r.invalid_numbers,
-      text: "lignes ou valeurs invalides écartées",
+      value: r.missing_metrics_removed,
+      text: "lignes écartées, sans j'aime ou commentaires valides",
       icon: "auto_fix_high",
       iconColor: "text-tertiary",
-      foot: optionalMissing
-        ? `${fmt(optionalMissing)} case(s) facultative(s) laissée(s) vide(s)`
-        : "Aucune valeur inventée",
+      foot:
+        [
+          r.invalid_numbers ? `${fmt(r.invalid_numbers)} nombre(s) illisible(s)` : null,
+          optionalMissing ? `${fmt(optionalMissing)} case(s) facultative(s) laissée(s) vide(s)` : null,
+        ].filter(Boolean).join(" · ") || "Aucune valeur inventée",
     },
     {
       label: "Dates",
@@ -35,7 +37,9 @@ function buildMetrics(r) {
       text: `date(s) normalisée(s) ou illisible(s)`,
       icon: "schedule",
       iconColor: "text-secondary",
-      foot: r.date_order_ambiguous ? "Ordre jour/mois déduit de la langue du fichier" : "Format de date unifié",
+      foot: r.invalid_dates_removed
+        ? `${fmt(r.invalid_dates_removed)} ligne(s) écartée(s) : date illisible`
+        : r.date_order_ambiguous ? "Ordre jour/mois déduit de la langue du fichier" : "Format de date unifié",
     },
   ];
 }
@@ -48,7 +52,13 @@ export default function CleaningReport() {
 
   useEffect(() => {
     if (!id) return;
-    analysesApi.cleaningReport(id).then(setReport).catch((err) => setError(errorMessage(err)));
+    let stale = false;
+    setReport(null);
+    setError("");
+    analysesApi.cleaningReport(id)
+      .then((r) => !stale && setReport(r))
+      .catch((err) => !stale && setError(errorMessage(err)));
+    return () => { stale = true; };
   }, [id]);
 
   if (!id) return <div className="max-w-4xl mx-auto py-space-xl"><ErrorState message="Aucune analyse indiquée. Ouvrez-la depuis Mes analyses." /></div>;
@@ -57,7 +67,7 @@ export default function CleaningReport() {
 
   const fileName = report.file_name;
   const kept = report.rows_final;
-  const keptPercent = Math.round(report.kept_percent);
+  const keptPercent = report.kept_percent; // déjà arrondi vers le bas par le serveur;
   const metrics = buildMetrics(report);
 
   return (
@@ -156,8 +166,9 @@ export default function CleaningReport() {
           <div>
             <span className="font-body-md text-body-md text-on-surface font-medium block">Publications conservées</span>
             <span className="font-body-sm text-body-sm text-on-surface-variant">
-              {fmt(kept)} sur {fmt(report.rows_initial)} lignes du fichier, du {date(report.coverage_start)} au{" "}
-              {date(report.coverage_end)}.
+              {fmt(kept)} sur {fmt(report.rows_initial)} lignes du fichier, du {fileDate(report.coverage_start)} au{" "}
+              {fileDate(report.coverage_end)}.
+              {report.empty_rows_removed > 0 && ` ${fmt(report.empty_rows_removed)} ligne(s) vide(s) ignorée(s).`}
             </span>
             {report.engagement_check && (
               <span className="block font-body-sm text-body-sm text-on-surface-variant">
@@ -167,7 +178,7 @@ export default function CleaningReport() {
             )}
           </div>
         </div>
-        <span className="font-headline-metric-md text-headline-metric-md text-primary font-light">{keptPercent}%</span>
+        <span className="font-headline-metric-md text-headline-metric-md text-primary font-light">{num(keptPercent, keptPercent === 100 ? 0 : 1)} %</span>
       </div>
 
       {/* Action principale */}

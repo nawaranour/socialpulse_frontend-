@@ -2,7 +2,7 @@
 SOCIALPULSE — SCÉNARIOS FONCTIONNELS DU FRONTEND
 ================================================================================
 Application : SocialPulse (React + Vite + React Router + Tailwind)
-Langue d’interface : français (sélecteur FR/EN présent, traduction non branchée)
+Langue d’interface : français uniquement (pas de choix de langue)
 Authentification : simulée (pas d’API, pas de garde de route réelle)
 Données : mocks / état local (pas de persistance serveur)
 
@@ -50,7 +50,7 @@ P4. Administrer l’espace
 
 P5. Gérer son compte
     Header avatar → Profil  OU  Sidebar « Gestion du profil »
-    → identité, mot de passe, langue, thème
+    → identité, mot de passe, thème
 
 P6. Page introuvable
     URL inconnue (ex. /page-bidon) → 404 dans AppLayout → retour Mes analyses
@@ -214,8 +214,6 @@ ErrorBoundary : src/components/layout/ErrorBoundary.jsx
     - Logo → / (retour accueil public)
     - Burger visible seulement < lg : ouvre/ferme sidebar
       aria-label Ouvrir/Fermer le menu, aria-expanded
-    - Sélecteur langue FR / EN : change l’état visuel uniquement,
-      n’applique PAS de i18n (textes restent en français)
     - Sélecteur thème clair / sombre :
         * applique class "dark" sur <html>
         * persiste localStorage clé "theme" = "light" | "dark"
@@ -698,7 +696,6 @@ Fichiers :
   src/components/profil/SecuriteCard.jsx
   src/components/profil/PasswordField.jsx
   src/components/profil/PreferencesCard.jsx
-  src/components/profil/LangueSelector.jsx
   src/components/profil/ThemeSelector.jsx
   src/data/profil.js
 
@@ -735,8 +732,6 @@ rôle Responsable Social Media, SSO active, synchro « Aujourd'hui, 14:32 »
     - Pas de disable bouton si champs vides (clic possible)
 
 13.4 Préférences
-    Langue : FR (Interface et rapports) / EN (International metrics)
-      — change l’état, PAS les textes de l’app
     Thème : clair / sombre — état local page Profil UNIQUEMENT
       — n’appelle PAS useTheme, n’ajoute PAS .dark
       — donc le thème Profil peut diverger du toggle header AppLayout
@@ -744,10 +739,10 @@ rôle Responsable Social Media, SSO active, synchro « Aujourd'hui, 14:32 »
 13.5 Barre d’actions globale
     - Message info par défaut
     - « Enregistrer les préférences » → enregistre=true, message succès
-      (ne persiste PAS langue/thème, n’applique PAS le thème)
-    - « Réinitialiser » → langue fr, theme light, enregistre=false
+      (ne persiste PAS le thème, n’applique PAS le thème)
+    - « Réinitialiser » → theme light, enregistre=false
       (ne remet PAS l’identité ni les mots de passe)
-    - Changer langue ou thème remet enregistre=false
+    - Changer le thème remet enregistre=false
 
 13.6 Cas limites profil
     - Nom vide en édition puis Enregistrer : avatar initiales "" 
@@ -860,7 +855,6 @@ MODULE 16 — CAS LIMITES TRANSVERSES & DETTES CONNUES
     - Bouton Ouvrir analyses inerte
     - Export historique inerte
     - Rapport placeholder
-    - Langue header vs langue profil vs i18n réel : 3 niveaux décoratifs
     - Thème header vs thème profil : 2 systèmes
     - NewAnalysis status loading jamais activé
     - Toast admin : timers qui se chevauchent
@@ -961,7 +955,7 @@ MÉTIERS
       stale, image/vidéo, réévaluer, delta
   [ ] Admin : search, filtres, suspendre, réactiver, supprimer, créer,
       liste vide, toast
-  [ ] Profil : edit/annuler/sauver, mdp règles, langue, reset, enregistrer
+  [ ] Profil : edit/annuler/sauver, mdp règles, thème, reset, enregistrer
   [ ] /erreurs deux onglets + mailto
   [ ] /rapport placeholder
   [ ] Mobile : burger public, drawer app, overlay

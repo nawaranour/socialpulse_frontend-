@@ -13,19 +13,26 @@ export function rememberAnalysis(id) {
 export default function useCurrentAnalysis() {
   const [params, setParams] = useSearchParams();
   const [state, setState] = useState({ loading: true, error: null, analyses: [], analysis: null });
-  const wanted = params.get("analyse") || localStorage.getItem(STORE_KEY);
+  const asked = params.get("analyse");
+  const wanted = asked || localStorage.getItem(STORE_KEY);
 
   const load = useCallback(async () => {
     setState((s) => ({ ...s, loading: true, error: null }));
     try {
       const { items } = await analysesApi.list("completed");
-      const analysis = items.find((a) => a.id === wanted) || items[0] || null;
+      const found = items.find((a) => a.id === wanted);
+      // Analyse demandée dans l'URL mais absente : on le dit, au lieu d'en montrer une autre
+      if (asked && !found) {
+        setState({ loading: false, error: "Cette analyse est introuvable ou n'est pas terminée. Ouvrez-en une depuis Mes analyses.", analyses: items, analysis: null });
+        return;
+      }
+      const analysis = found || items[0] || null;
       if (analysis) rememberAnalysis(analysis.id);
       setState({ loading: false, error: null, analyses: items, analysis });
     } catch (err) {
       setState({ loading: false, error: errorMessage(err), analyses: [], analysis: null });
     }
-  }, [wanted]);
+  }, [asked, wanted]);
 
   useEffect(() => {
     load();

@@ -21,6 +21,13 @@ const REPORT = {
   platforms: [], sentiment: { available: false }, model: { status: "insufficient_history" }, recent_predictions: [],
 };
 
+const cleaningOf = (rows_final, kept_percent) => ({
+  file_name: FILE, rows_initial: 6000, rows_final, kept_percent, empty_rows_removed: 0, duplicates_removed: 0,
+  duplicate_key: "post_id", invalid_dates_removed: 6000 - rows_final, dates_normalized: 0, missing_metrics_removed: 0,
+  invalid_numbers: 0, optional_missing: {}, engagement_check: null,
+  coverage_start: "2025-01-01T00:00:00Z", coverage_end: "2025-12-31T23:30:00Z",
+});
+let cleaning;
 let sessions = new Map();
 let api, vite, browser, base;
 
@@ -40,6 +47,7 @@ function answer(req, body) {
   if (path === "/users/me") return [200, user];
   if (path === "/analyses") return [200, { items: [ANALYSIS], stats: {} }];
   if (path === "/analyses/a1/report") return [200, REPORT];
+  if (path === "/analyses/a1/cleaning-report") return [200, cleaning];
   if (path === "/admin/users")
     return [200, { items: ACCOUNTS, total: 2, page: 1, page_size: 20, counters: { all: 2, active: 2, inactive: 0, invited: 0 } }];
   return [404, { code: "NOT_FOUND", message: "Introuvable." }];
@@ -71,7 +79,7 @@ after(async () => {
 });
 
 async function connect(id) {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ timezoneId: "Africa/Tunis" });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   await page.addInitScript(() => addEventListener("pageshow", (e) => { window.restored = e.persisted; }));
@@ -135,5 +143,33 @@ test("Deux rôles seulement : Administrateur et Utilisateur", async () => {
   assert.deepEqual(
     await page.locator("#inv-role option").evaluateAll((o) => o.map((x) => x.value).sort()), ["admin", "member"]);
   assert.doesNotMatch(await page.locator("body").innerText(), /analyste|membre/i);
+  await context.close();
+});
+
+test("Rapport de nettoyage : 100 % seulement si aucune ligne n'est écartée", async () => {
+  const { context, page } = await connect("user");
+  cleaning = cleaningOf(5985, 99.7);
+  await page.goto(`${base}/analyses/nettoyage?analyse=a1`);
+  await page.getByText("99,7 %", { exact: true }).waitFor();
+  assert.doesNotMatch(await page.locator("main").innerText(), /100\s*%/);
+  await page.getByText("31 décembre 2025").waitFor(); // date du fichier, sans décalage de fuseau
+  cleaning = cleaningOf(6000, 100);
+  await page.reload();
+  await page.getByText("100 %", { exact: true }).waitFor();
+  await context.close();
+});
+
+test("Profil : plus de choix de langue, le thème reste", async () => {
+  const { context, page } = await connect("user");
+  await page.goto(`${base}/profil`);
+  await page.getByText("Thème sombre").waitFor();
+  assert.doesNotMatch(await page.locator("body").innerText(), /langue|English|Français/i);
+  await context.close();
+});
+
+test("Analyse introuvable : message clair, jamais une autre analyse à la place", async () => {
+  const { context, page } = await connect("user");
+  await page.goto(`${base}/tableau-de-bord?analyse=inconnue`);
+  await page.getByText("Cette analyse est introuvable").waitFor();
   await context.close();
 });

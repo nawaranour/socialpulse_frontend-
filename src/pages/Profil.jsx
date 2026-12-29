@@ -15,17 +15,16 @@ export default function Profil() {
   const [envoi, setEnvoi] = useState(false)
 
   // Préférences modifiées ailleurs (bouton thème de l'en-tête) : on se resynchronise
-  const prefsServeur = `${user.preferences.language}|${user.preferences.theme}`
   useEffect(() => {
     setPrefs(user.preferences)
-  }, [prefsServeur]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user.preferences.theme]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const modifie = prefs.language !== user.preferences.language || prefs.theme !== user.preferences.theme
+  const modifie = prefs.theme !== user.preferences.theme
 
-  const choisir = (cle) => (valeur) => {
-    setPrefs({ ...prefs, [cle]: valeur })
+  const choisirTheme = (theme) => {
+    setPrefs({ ...prefs, theme })
     setRetour(null)
-    if (cle === 'theme') setTheme(valeur) // aperçu immédiat
+    setTheme(theme) // aperçu immédiat
   }
 
   const reinitialiser = () => {
@@ -59,7 +58,7 @@ export default function Profil() {
 
       <ProfilIdentite profil={user} onSauver={updateProfile} />
       <SecuriteCard />
-      <PreferencesCard langue={prefs.language} onLangue={choisir('language')} theme={prefs.theme} onTheme={choisir('theme')} />
+      <PreferencesCard theme={prefs.theme} onTheme={choisirTheme} />
 
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
         <div className="text-xs font-medium text-on-surface-variant flex items-center gap-2">
