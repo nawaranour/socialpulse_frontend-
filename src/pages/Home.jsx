@@ -7,7 +7,7 @@ const POST =
 
 const features = [
   { icon: "dashboard", title: "Tableau de bord", text: "Évolution dans le temps, meilleures et moins bonnes publications, filtres pour explorer vos données." },
-  { icon: "sentiment_satisfied", title: "Analyse de sentiment", text: "Découvrez comment votre audience réagit à vos textes, en français comme en anglais." },
+  { icon: "sentiment_satisfied", title: "Analyse de sentiment", text: "Répartition positive, neutre et négative de vos publications, si votre fichier contient un score de sentiment." },
   { icon: "history", title: "Historique des analyses", text: "Suivez l'avancement du traitement et retrouvez vos analyses précédentes." },
   { icon: "download", title: "Export PDF et Excel", text: "Téléchargez votre rapport pour le partager avec votre équipe ou vos clients." },
 ];
@@ -95,7 +95,7 @@ export default function Home() {
                     </div>
                     <div className="flex flex-col">
                       <span className="font-body-md text-body-md font-medium text-on-surface">Raccourcir la description</span>
-                      <p className="font-body-sm text-body-sm text-on-surface-variant">Vos 3 meilleurs posts avaient moins de 120 caractères. Gardez l'essentiel.</p>
+                      <p className="font-body-sm text-body-sm text-on-surface-variant">Vos meilleurs posts ont un texte plus court. Gardez l'essentiel.</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-space-sm p-3 rounded-lg bg-surface-container-low transition-colors hover:bg-surface-container">
@@ -103,12 +103,12 @@ export default function Home() {
                       <span className="material-symbols-outlined text-[14px] text-primary">schedule</span>
                     </div>
                     <div className="flex flex-col">
-                      <span className="font-body-md text-body-md font-medium text-on-surface">Publier à 18h30</span>
-                      <p className="font-body-sm text-body-sm text-on-surface-variant">Votre communauté réagit 2,4× plus fort en fin de journée qu'en matinée.</p>
+                      <span className="font-body-md text-body-md font-medium text-on-surface">Publier en fin de journée</span>
+                      <p className="font-body-sm text-body-sm text-on-surface-variant">Votre communauté réagit mieux en fin de journée qu'en matinée.</p>
                     </div>
                   </div>
                 </div>
-                <p className="font-body-sm text-body-sm text-on-surface-variant pt-1">Exemple illustratif : chiffres fictifs.</p>
+                <p className="font-body-sm text-body-sm text-on-surface-variant pt-1">Exemple illustratif : vos conseils viendront de votre propre historique.</p>
               </div>
             </div>
           </div>
@@ -236,8 +236,8 @@ export default function Home() {
             </p>
           </div>
           <div className="flex flex-col items-start md:items-end justify-center">
-            <span className="font-headline-metric-lg text-headline-metric-lg text-on-surface font-extralight">FR · EN</span>
-            <span className="font-body-sm text-body-sm text-on-surface-variant md:text-right">Textes analysés en français et en anglais</span>
+            <span className="font-headline-metric-lg text-headline-metric-lg text-on-surface font-extralight">CSV · Excel</span>
+            <span className="font-body-sm text-body-sm text-on-surface-variant md:text-right">Formats de fichiers acceptés</span>
           </div>
         </div>
       </section>

@@ -16,9 +16,10 @@ const ANALYSIS = { id: "a1", file_name: FILE, status: "completed", progress: 100
 
 const none = { value: null, reason: "Pas assez de données" };
 const REPORT = {
-  file_name: FILE, metric: { target: "engagement_rate", formula: "test" }, overview: {}, cleaning: {},
+  file_name: FILE, metric: { target: "engagement_rate", formula: "test" }, overview: { period_start: "2025-01-01T00:02:00Z", period_end: "2025-12-31T23:02:00Z" }, cleaning: {},
   best_format: none, best_slots: [], hashtags_effect: { best: null, reason: none.reason }, frequency: none,
-  platforms: [], sentiment: { available: false }, model: { status: "insufficient_history" }, recent_predictions: [],
+  platforms: [{ name: "YouTube", posts: 10, avg_engagement_rate: 5, best_format: null, only_format: "video", best_format_reason: none.reason }],
+  sentiment: { available: false }, model: { status: "insufficient_history" }, recent_predictions: [],
 };
 
 const cleaningOf = (rows_final, kept_percent) => ({
@@ -28,6 +29,14 @@ const cleaningOf = (rows_final, kept_percent) => ({
   coverage_start: "2025-01-01T00:00:00Z", coverage_end: "2025-12-31T23:30:00Z",
 });
 let cleaning;
+let reliable = true;
+let latestModel = null;
+let predictions = [];
+const MODEL = { version: 1, algorithm: "Ridge", target: "engagement_rate", mae: 2, improvement_vs_baseline_pct: 10, n_samples: 100 };
+const OPTIONS = {
+  choices: { media_type: ["image", "reel"] }, media_types_by_platform: {}, best_slots: [],
+  features_used: ["media_type", "weekday"], model: MODEL,
+};
 let sessions = new Map();
 let api, vite, browser, base;
 
@@ -45,8 +54,16 @@ function answer(req, body) {
   if (!user) return [401, { code: "UNAUTHORIZED", message: "Session invalide." }];
   if (path === "/auth/logout") return sessions.delete(token), [200, { message: "Déconnecté." }];
   if (path === "/users/me") return [200, user];
-  if (path === "/analyses") return [200, { items: [ANALYSIS], stats: {} }];
+  if (path === "/analyses") return [200, { items: [ANALYSIS], stats: { latest_model: latestModel } }];
   if (path === "/analyses/a1/report") return [200, REPORT];
+  if (path === "/analyses/a1/prediction-options")
+    return reliable ? [200, OPTIONS] : [409, { code: "MODEL_NOT_RELIABLE", message: "Une prédiction ne serait pas fiable." }];
+  if (path === "/analyses/a1/predictions" && req.method === "GET") return [200, predictions];
+  if (path === "/analyses/a1/predictions") {
+    const saved = { id: `p${predictions.length}`, input: body, predicted_value: 5, score: 6, level: { key: "medium", label: "Moyen" }, created_at: "2026-01-01T10:00:00Z" };
+    predictions = [saved, ...predictions];
+    return [201, { ...saved, target: MODEL.target, account_average: 4.5, average_scope: "toutes plateformes", previous_score: null, tips: [], model: MODEL }];
+  }
   if (path === "/analyses/a1/cleaning-report") return [200, cleaning];
   if (path === "/admin/users")
     return [200, { items: ACCOUNTS, total: 2, page: 1, page_size: 20, counters: { all: 2, active: 2, inactive: 0, invited: 0 } }];
@@ -159,6 +176,14 @@ test("Rapport de nettoyage : 100 % seulement si aucune ligne n'est écartée", a
   await context.close();
 });
 
+test("Rapport : période du fichier sans décalage, format unique nommé", async () => {
+  const { context, page } = await connect("user");
+  await page.goto(`${base}/rapport`);
+  await page.getByText("1 janvier 2025 – 31 décembre 2025").waitFor();
+  await page.getByText("un seul format utilisé : Vidéo").waitFor();
+  await context.close();
+});
+
 test("Profil : plus de choix de langue, le thème reste", async () => {
   const { context, page } = await connect("user");
   await page.goto(`${base}/profil`);
@@ -171,5 +196,44 @@ test("Analyse introuvable : message clair, jamais une autre analyse à la place"
   const { context, page } = await connect("user");
   await page.goto(`${base}/tableau-de-bord?analyse=inconnue`);
   await page.getByText("Cette analyse est introuvable").waitFor();
+  await context.close();
+});
+
+test("Prédiction : champs vides refusés, erreur du modèle affichée, historique gardé après F5", async () => {
+  const { context, page } = await connect("user");
+  await page.goto(`${base}/recommandations?analyse=a1`);
+  await page.locator("form button[type=submit]").click();
+  for (const message of ["Choisissez un format.", "Choisissez un jour.", "Choisissez une heure.", "au moins un hashtag"])
+    await page.getByText(message).waitFor();
+  assert.equal(predictions.length, 0, "rien ne doit être envoyé");
+  const form = page.locator("form");
+  await form.getByLabel("Format").selectOption("reel");
+  await form.getByLabel("Jour prévu").selectOption("0");
+  await form.getByLabel("Heure prévue").selectOption("9");
+  await page.fill("#caption", "Ma publication");
+  await form.locator("button[type=submit]").click();
+  await page.getByText("c'est une tendance, pas un résultat sûr").waitFor();
+  await page.reload();
+  const saved = page.getByRole("list", { name: "Dernières prédictions" }).locator("li");
+  await saved.first().waitFor();
+  assert.match(await saved.first().innerText(), /Ma publication/);
+  await context.close();
+});
+
+test("Modèle non fiable : message clair, aucun formulaire ni score", async () => {
+  const { context, page } = await connect("user");
+  reliable = false;
+  await page.goto(`${base}/recommandations?analyse=a1`);
+  await page.getByText("Prédiction désactivée pour cette analyse").waitFor();
+  assert.equal(await page.locator("#caption").count(), 0);
+  assert.doesNotMatch(await page.locator("main").innerText(), /\/ 10/);
+  await context.close();
+});
+
+test("Fiabilité prédictive : l'analyse concernée est nommée", async () => {
+  const { context, page } = await connect("user");
+  latestModel = { ...MODEL, reliable: true, file_name: FILE, is_latest: true };
+  await page.goto(`${base}/mes-analyses`);
+  await page.getByText(`dernière analyse : ${FILE}`).waitFor();
   await context.close();
 });

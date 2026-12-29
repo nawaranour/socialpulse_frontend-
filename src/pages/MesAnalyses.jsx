@@ -48,6 +48,7 @@ function buildMetrics(stats) {
           : 'modèle non fiable'
         : 'aucun modèle entraîné',
       sousClasse: model?.reliable ? 'text-[#00875a]' : 'text-on-surface-variant',
+      note: model ? `${model.is_latest ? 'dernière analyse' : 'analyse'} : ${model.file_name}` : null,
       progression: model?.improvement_vs_baseline_pct > 0 ? Math.min(100, model.improvement_vs_baseline_pct) : 0,
       barre: 'bg-gradient-to-r from-[#f77737] to-[#fcaf45]',
     },

@@ -118,6 +118,10 @@ export default function Dashboard() {
             </select>
           </label>
         )}
+        <Link to={`/analyses/nettoyage?analyse=${id}`} className="flex items-center gap-space-xs font-label-inline text-label-inline text-on-surface-variant hover:text-on-surface transition-colors">
+          <span className="material-symbols-outlined text-[18px]">cleaning_services</span>
+          Voir le rapport de nettoyage
+        </Link>
         {dash && (
           <p className="hidden md:flex items-center gap-space-sm text-on-surface-variant font-body-sm text-body-sm">
             <span className="material-symbols-outlined text-[16px] text-primary">auto_awesome</span>
@@ -380,7 +384,7 @@ export default function Dashboard() {
 
           {/* ============ MODÈLE ============ */}
           <Notice icon="model_training">
-            {dash.model.status === "trained" && `Modèle prédictif entraîné sur ${num(dash.model.n_samples)} publications (${dash.model.algorithm}) : erreur moyenne de ${num(dash.model.mae, 2)} point(s), ${num(dash.model.improvement_vs_baseline_pct, 1)} % plus précis qu'une estimation par la moyenne.`}
+            {dash.model.status === "trained" && `Modèle prédictif entraîné sur ${num(dash.model.n_samples)} publications (${dash.model.algorithm}) : erreur moyenne de ${num(dash.model.mae, 2)} ${isRate ? "point(s)" : "interactions"}, ${num(dash.model.improvement_vs_baseline_pct, 1)} % plus précis qu'une estimation par la moyenne.`}
             {dash.model.status === "not_reliable" && `Le modèle prédictif ne fait pas mieux qu'une estimation par la moyenne sur ces données : la prédiction est désactivée pour cette analyse.`}
             {dash.model.status === "insufficient_history" && "Historique trop court pour entraîner un modèle prédictif."}
             {!dash.model.status && "Aucun modèle prédictif pour cette analyse."}

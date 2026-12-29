@@ -1,4 +1,4 @@
-export default function MetricCard({ label, valeur, icone, couleur, delta, sousTexte, sousClasse, progression, barre }) {
+export default function MetricCard({ label, valeur, icone, couleur, delta, sousTexte, sousClasse, note, progression, barre }) {
   return (
     <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-sm flex flex-col justify-between gap-4">
       <div className="flex items-center justify-between">
@@ -17,6 +17,7 @@ export default function MetricCard({ label, valeur, icone, couleur, delta, sousT
         )}
         {sousTexte && <span className={`text-xs ${sousClasse}`}>{sousTexte}</span>}
       </div>
+      {note && <span className="text-xs text-on-surface-variant truncate" title={note}>{note}</span>}
       <div className="h-1 w-full bg-surface-container-low rounded-full overflow-hidden">
         <div className={`h-full rounded-full ${barre}`} style={{ width: `${progression}%` }} />
       </div>

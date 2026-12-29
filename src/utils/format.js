@@ -5,7 +5,7 @@ export const DASH = "—";
 
 export function num(value, digits = 0) {
   if (value === null || value === undefined || Number.isNaN(value)) return DASH;
-  return Number(value).toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return (Number(value) + 0).toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 export function pct(value, digits = 1) {

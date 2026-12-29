@@ -109,6 +109,7 @@ export const analysesApi = {
       .then((r) => r.data),
   predictionOptions: (id) => api.get(`/analyses/${id}/prediction-options`).then((r) => r.data),
   predict: (id, body) => api.post(`/analyses/${id}/predictions`, body).then((r) => r.data),
+  predictions: (id) => api.get(`/analyses/${id}/predictions`).then((r) => r.data),
   report: (id) => api.get(`/analyses/${id}/report`).then((r) => r.data),
   exportReport: (id, format) => downloadFile(`/analyses/${id}/report/export`, { format }, `rapport.${format}`),
 };

@@ -4,7 +4,7 @@ import { analysesApi, errorMessage } from "../api/client";
 import AnalysisPicker from "../components/common/AnalysisPicker";
 import { ErrorState, Loader, NoAnalysis, Notice } from "../components/common/States";
 import { GRADIENT } from "../constants";
-import { date, mediaLabel, num, pct } from "../utils/format";
+import { date, fileDate, mediaLabel, num, pct } from "../utils/format";
 
 function Section({ title, children }) {
   return (
@@ -27,6 +27,12 @@ function Rows({ rows }) {
     </dl>
   );
 }
+
+// Meilleur format d'une plateforme, ou la raison pour laquelle il n'y en a pas
+const platformFormat = (p) =>
+  p.best_format ? `meilleur format : ${mediaLabel(p.best_format)}`
+    : p.only_format ? `un seul format utilisé : ${mediaLabel(p.only_format)}`
+    : p.best_format_reason;
 
 export default function Report() {
   const { loading, error, analyses, analysis, select } = useCurrentAnalysis();
@@ -89,7 +95,7 @@ export default function Report() {
         <>
           <Section title={report.file_name}>
             <Rows rows={[
-              ["Période", `${date(report.overview.period_start)} – ${date(report.overview.period_end)}`],
+              ["Période", `${fileDate(report.overview.period_start)} – ${fileDate(report.overview.period_end)}`],
               ["Publications analysées", num(report.overview.posts)],
               ["Indicateur", report.metric.formula],
               [isRate ? "Taux d'engagement moyen" : "Interactions moyennes",
@@ -126,7 +132,7 @@ export default function Report() {
           {report.platforms.length > 0 && (
             <Section title="Par plateforme">
               <Rows rows={report.platforms.map((p) => [
-                p.name, `${num(p.posts)} posts · ${fmtTarget(p.avg_engagement_rate)} · ${mediaLabel(p.best_format)}`,
+                p.name, `${num(p.posts)} posts · ${fmtTarget(p.avg_engagement_rate)} · ${platformFormat(p)}`,
               ])} />
             </Section>
           )}
