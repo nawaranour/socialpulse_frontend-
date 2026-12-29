@@ -18,7 +18,7 @@ const none = { value: null, reason: "Pas assez de données" };
 const REPORT = {
   file_name: FILE, metric: { target: "engagement_rate", formula: "test" }, overview: { period_start: "2025-01-01T00:02:00Z", period_end: "2025-12-31T23:02:00Z" }, cleaning: {},
   best_format: none, best_slots: [], hashtags_effect: { best: null, reason: none.reason }, frequency: none,
-  platforms: [{ name: "YouTube", posts: 10, avg_engagement_rate: 5, best_format: null, only_format: "video", best_format_reason: none.reason }],
+  platforms: [{ name: "YouTube", posts: 10, mean: 5, best_format: null, only_format: "video", best_format_reason: none.reason }],
   sentiment: { available: false }, model: { status: "insufficient_history" }, recent_predictions: [],
 };
 
@@ -31,6 +31,8 @@ const cleaningOf = (rows_final, kept_percent) => ({
 let cleaning;
 let reliable = true;
 let latestModel = null;
+let exportFails = false;
+const exports = [];
 let predictions = [];
 const MODEL = { version: 1, algorithm: "Ridge", target: "engagement_rate", mae: 2, improvement_vs_baseline_pct: 10, n_samples: 100 };
 const OPTIONS = {
@@ -55,6 +57,11 @@ function answer(req, body) {
   if (path === "/auth/logout") return sessions.delete(token), [200, { message: "Déconnecté." }];
   if (path === "/users/me") return [200, user];
   if (path === "/analyses") return [200, { items: [ANALYSIS], stats: { latest_model: latestModel } }];
+  if (path === "/analyses/a1/report/export") {
+    exports.push(url.searchParams);
+    return exportFails ? [409, { code: "ANALYSIS_NOT_READY", message: "Le rapport sera disponible à la fin de l'analyse." }]
+      : [200, {}, { "Content-Disposition": "attachment; filename=\"rapport.pdf\"; filename*=UTF-8''rapport-%C3%A9t%C3%A9.pdf" }];
+  }
   if (path === "/analyses/a1/report") return [200, REPORT];
   if (path === "/analyses/a1/prediction-options")
     return reliable ? [200, OPTIONS] : [409, { code: "MODEL_NOT_RELIABLE", message: "Une prédiction ne serait pas fiable." }];
@@ -74,8 +81,8 @@ before(async () => {
   api = http.createServer(async (req, res) => {
     let raw = "";
     for await (const chunk of req) raw += chunk;
-    const [status, data] = answer(req, raw ? JSON.parse(raw) : {});
-    res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(data));
+    const [status, data, headers] = answer(req, raw ? JSON.parse(raw) : {});
+    res.writeHead(status, { "Content-Type": "application/json", ...headers }).end(JSON.stringify(data));
   });
   await new Promise((ok) => api.listen(0, "127.0.0.1", ok));
   const proxy = { "/api": { target: `http://127.0.0.1:${api.address().port}` } };
@@ -181,6 +188,20 @@ test("Rapport : période du fichier sans décalage, format unique nommé", async
   await page.goto(`${base}/rapport`);
   await page.getByText("1 janvier 2025 – 31 décembre 2025").waitFor();
   await page.getByText("un seul format utilisé : Vidéo").waitFor();
+  await context.close();
+});
+
+test("Rapport : nom accentué du fichier exporté, message du serveur si l'export échoue", async () => {
+  const { context, page } = await connect("user");
+  await page.goto(`${base}/rapport`);
+  const button = page.getByRole("button", { name: "Exporter en PDF" });
+  const [file] = await Promise.all([page.waitForEvent("download"), button.click()]);
+  assert.equal(file.suggestedFilename(), "rapport-été.pdf");
+  assert.equal(exports[0].get("tz"), "Africa/Tunis");
+  exportFails = true;
+  await button.click();
+  await page.getByText("Le rapport sera disponible à la fin de l'analyse.").waitFor();
+  await page.getByRole("heading", { name: FILE }).waitFor(); // le rapport reste affiché
   await context.close();
 });
 

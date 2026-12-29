@@ -39,21 +39,28 @@ export default function Report() {
   const id = analysis?.id;
   const [report, setReport] = useState(null);
   const [loadError, setLoadError] = useState("");
+  const [exportError, setExportError] = useState("");
   const [exporting, setExporting] = useState("");
 
   useEffect(() => {
     if (!id) return;
     setReport(null);
     setLoadError("");
-    analysesApi.report(id).then(setReport).catch((err) => setLoadError(errorMessage(err)));
+    setExportError("");
+    let left = false; // réponse d'une autre analyse arrivée en retard : ignorée
+    analysesApi.report(id)
+      .then((r) => !left && setReport(r))
+      .catch((err) => !left && setLoadError(errorMessage(err)));
+    return () => { left = true; };
   }, [id]);
 
   async function exportAs(format) {
     setExporting(format);
+    setExportError("");
     try {
       await analysesApi.exportReport(id, format);
     } catch (err) {
-      setLoadError(errorMessage(err, "L'export a échoué."));
+      setExportError(errorMessage(err, "L'export a échoué."));
     } finally {
       setExporting("");
     }
@@ -64,6 +71,7 @@ export default function Report() {
   if (!analysis) return <div className="py-space-lg"><NoAnalysis /></div>;
 
   const isRate = report?.metric?.target === "engagement_rate";
+  const unit = isRate ? "point(s)" : "interactions";
   const fmtTarget = (v) => (isRate ? pct(v, 2) : num(v));
 
   return (
@@ -88,6 +96,7 @@ export default function Report() {
         </div>
       </div>
 
+      {exportError && <ErrorState message={exportError} />}
       {loadError && <ErrorState message={loadError} />}
       {!report && !loadError && <Loader label="Préparation du rapport…" />}
 
@@ -108,6 +117,7 @@ export default function Report() {
           <Section title="Qualité des données">
             <Rows rows={[
               ["Lignes du fichier", num(report.cleaning.rows_initial)],
+              ["Lignes vides retirées", num(report.cleaning.empty_rows_removed)],
               ["Doublons supprimés", num(report.cleaning.duplicates_removed)],
               ["Dates illisibles retirées", num(report.cleaning.invalid_dates_removed)],
               ["Lignes sans métrique obligatoire", num(report.cleaning.missing_metrics_removed)],
@@ -132,7 +142,7 @@ export default function Report() {
           {report.platforms.length > 0 && (
             <Section title="Par plateforme">
               <Rows rows={report.platforms.map((p) => [
-                p.name, `${num(p.posts)} posts · ${fmtTarget(p.avg_engagement_rate)} · ${platformFormat(p)}`,
+                p.name, `${num(p.posts)} posts · ${fmtTarget(p.mean)} · ${platformFormat(p)}`,
               ])} />
             </Section>
           )}
@@ -150,10 +160,10 @@ export default function Report() {
               <Rows rows={[
                 ["Algorithme", report.model.algorithm],
                 ["Publications d'entraînement", num(report.model.n_samples)],
-                ["Erreur moyenne (MAE)", num(report.model.mae, 2)],
-                ["Erreur d'une estimation par la moyenne", num(report.model.baseline_mae, 2)],
+                ["Erreur moyenne", `± ${num(report.model.mae, 2)} ${unit}`],
+                ["Erreur d'une estimation par la moyenne", `± ${num(report.model.baseline_mae, 2)} ${unit}`],
                 ["Gain de précision", pct(report.model.improvement_vs_baseline_pct)],
-                ["Utilisable pour prédire", report.model.status === "trained" ? "Oui" : "Non"],
+                ["Utilisable pour prédire", report.model.status === "trained" ? "Oui" : "Non : pas assez précis par rapport à la moyenne"],
               ]} />
             ) : (
               <Notice>Aucun modèle entraîné (historique insuffisant).</Notice>

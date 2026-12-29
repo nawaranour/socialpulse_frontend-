@@ -46,13 +46,22 @@ export const errorDetails = (error) => error?.response?.data?.details;
 
 // Téléchargement d'un fichier protégé par le jeton (PDF, Excel)
 export async function downloadFile(url, params, fallbackName) {
-  const res = await api.get(url, { params, responseType: "blob" });
+  let res;
+  try {
+    res = await api.get(url, { params, responseType: "blob" });
+  } catch (err) {
+    // Avec responseType "blob", le message d'erreur du serveur arrive sous forme de fichier : on le relit
+    if (err.response?.data instanceof Blob)
+      err.response.data = await err.response.data.text().then(JSON.parse).catch(() => null);
+    throw err;
+  }
   const disposition = res.headers["content-disposition"] || "";
-  const match = disposition.match(/filename="?([^"]+)"?/);
+  const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i); // nom avec accents
+  const plain = disposition.match(/filename="?([^";]+)"?/);
   const href = URL.createObjectURL(res.data);
   const a = document.createElement("a");
   a.href = href;
-  a.download = match ? match[1] : fallbackName;
+  a.download = encoded ? decodeURIComponent(encoded[1]) : plain ? plain[1] : fallbackName;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -111,7 +120,9 @@ export const analysesApi = {
   predict: (id, body) => api.post(`/analyses/${id}/predictions`, body).then((r) => r.data),
   predictions: (id) => api.get(`/analyses/${id}/predictions`).then((r) => r.data),
   report: (id) => api.get(`/analyses/${id}/report`).then((r) => r.data),
-  exportReport: (id, format) => downloadFile(`/analyses/${id}/report/export`, { format }, `rapport.${format}`),
+  exportReport: (id, format) => 
+    downloadFile(`/analyses/${id}/report/export`,
+      { format, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, `rapport.${format}`),
 };
 
 export const templatesApi = {
