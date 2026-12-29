@@ -1,0 +1,44 @@
+// Analyse affichée par le tableau de bord, le test de publication et le rapport.
+// Priorité : ?analyse=<id> dans l'URL, puis la dernière consultée, puis la plus récente terminée.
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { analysesApi, errorMessage } from "../api/client";
+
+const STORE_KEY = "socialpulse.analysis";
+
+export function rememberAnalysis(id) {
+  if (id) localStorage.setItem(STORE_KEY, id);
+}
+
+export default function useCurrentAnalysis() {
+  const [params, setParams] = useSearchParams();
+  const [state, setState] = useState({ loading: true, error: null, analyses: [], analysis: null });
+  const wanted = params.get("analyse") || localStorage.getItem(STORE_KEY);
+
+  const load = useCallback(async () => {
+    setState((s) => ({ ...s, loading: true, error: null }));
+    try {
+      const { items } = await analysesApi.list("completed");
+      const analysis = items.find((a) => a.id === wanted) || items[0] || null;
+      if (analysis) rememberAnalysis(analysis.id);
+      setState({ loading: false, error: null, analyses: items, analysis });
+    } catch (err) {
+      setState({ loading: false, error: errorMessage(err), analyses: [], analysis: null });
+    }
+  }, [wanted]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const select = (id) => {
+    rememberAnalysis(id);
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      next.set("analyse", id);
+      return next;
+    });
+  };
+
+  return { ...state, select, reload: load };
+}

@@ -610,14 +610,14 @@ Fichiers :
 
 Données initiales : 6 utilisateurs
   Camille Laurent     Administrateur  actif    propriétaire (badge verified)
-  Julien Mercier      Analyste        actif
-  Sara El Amrani      Analyste        actif
-  Alexandre Leroux    Membre          actif
-  Marie Curie-Vidal   Membre          inactif
+  Julien Mercier      Utilisateur     actif
+  Sara El Amrani      Utilisateur     actif
+  Alexandre Leroux    Utilisateur     actif
+  Marie Curie-Vidal   Utilisateur     inactif
   Thomas Dupond       Administrateur  actif    avatar type 'admin'
 
 12.1 Recherche
-    - Input « Rechercher un membre... »
+    - Input « Rechercher un utilisateur... »
     - Filtre insensible à la casse sur nom + email + rôle
     - Trim du terme
     - Terme vide : pas de filtre recherche
@@ -627,7 +627,7 @@ Données initiales : 6 utilisateurs
     - Combinables avec rôle
 
 12.3 Filtre rôle
-    - Select : Tous les rôles / Administrateur / Analyste / Membre
+    - Select : Tous les rôles / Administrateur / Utilisateur
 
 12.4 Tableau
     - Colonnes Utilisateur, Email, Rôle, Statut, Actions
@@ -658,8 +658,8 @@ Données initiales : 6 utilisateurs
     - Ouverture : « Créer un utilisateur »
     - Fermeture : bouton X, Annuler, (pas de clic overlay prévu)
     - Champs required : prénom, nom, email (type email), rôle
-      défaut rôle Membre
-    - Options rôle : Membre / Analyste / Administrateur
+      défaut rôle Utilisateur
+    - Options rôle : Utilisateur / Administrateur
     - Submit : nouvel id Date.now(), nom « prenom nom », statut actif,
       connexion « Invitation en attente », avatar 'initiales'
       insertion en tête de liste, fermeture modal, reset form,

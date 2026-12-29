@@ -1,57 +1,71 @@
-import { Link, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { GRADIENT } from "../constants";
+import { analysesApi, errorMessage } from "../api/client";
+import { ErrorState, Loader } from "../components/common/States";
+import { date, num } from "../utils/format";
 
-// Valeurs d'exemple : elles seront remplacées par la réponse de l'API FastAPI
-const report = {
-  rowsBefore: 1434, // lignes dans le fichier d'origine
-  duplicates: 14,
-  missing: 32,
-  dates: 142,
-};
+const fmt = (n) => num(n);
 
-// Valeurs déduites des chiffres ci-dessus (pas besoin de les stocker)
-const kept = report.rowsBefore - report.duplicates;
-const keptPercent = Math.round((kept / report.rowsBefore) * 100);
-
-const fmt = (n) => n.toLocaleString("fr-FR");
-
-const metrics = [
-  {
-    label: "Doublons",
-    value: report.duplicates,
-    text: "doublons supprimés",
-    icon: "content_copy",
-    iconColor: "text-primary",
-    foot: "Aucun doublon restant",
-  },
-  {
-    label: "Valeurs manquantes",
-    value: report.missing,
-    text: "valeurs manquantes corrigées",
-    icon: "auto_fix_high",
-    iconColor: "text-tertiary",
-    foot: "Aucune case vide restante",
-  },
-  {
-    label: "Dates",
-    value: report.dates,
-    text: "dates incorrectes corrigées",
-    icon: "schedule",
-    iconColor: "text-secondary",
-    foot: "Format de date unifié",
-  },
-];
+// Les trois cartes, construites à partir du vrai rapport renvoyé par l'API
+function buildMetrics(r) {
+  const optionalMissing = Object.values(r.optional_missing || {}).reduce((a, b) => a + b, 0);
+  return [
+    {
+      label: "Doublons",
+      value: r.duplicates_removed,
+      text: "doublons supprimés",
+      icon: "content_copy",
+      iconColor: "text-primary",
+      foot: r.duplicate_key === "post_id" ? "Détectés par identifiant de publication" : "Détectés par date et contenu",
+    },
+    {
+      label: "Valeurs manquantes",
+      value: r.missing_metrics_removed + r.invalid_numbers,
+      text: "lignes ou valeurs invalides écartées",
+      icon: "auto_fix_high",
+      iconColor: "text-tertiary",
+      foot: optionalMissing
+        ? `${fmt(optionalMissing)} case(s) facultative(s) laissée(s) vide(s)`
+        : "Aucune valeur inventée",
+    },
+    {
+      label: "Dates",
+      value: r.dates_normalized + r.invalid_dates_removed,
+      text: `date(s) normalisée(s) ou illisible(s)`,
+      icon: "schedule",
+      iconColor: "text-secondary",
+      foot: r.date_order_ambiguous ? "Ordre jour/mois déduit de la langue du fichier" : "Format de date unifié",
+    },
+  ];
+}
 
 export default function CleaningReport() {
-  // Nom du fichier envoyé par la page précédente (s'il existe)
-  const { fileName } = useLocation().state ?? {};
+  const [params] = useSearchParams();
+  const id = params.get("analyse");
+  const [report, setReport] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!id) return;
+    analysesApi.cleaningReport(id).then(setReport).catch((err) => setError(errorMessage(err)));
+  }, [id]);
+
+  if (!id) return <div className="max-w-4xl mx-auto py-space-xl"><ErrorState message="Aucune analyse indiquée. Ouvrez-la depuis Mes analyses." /></div>;
+  if (error) return <div className="max-w-4xl mx-auto py-space-xl"><ErrorState message={error} /></div>;
+  if (!report) return <Loader label="Chargement du rapport…" />;
+
+  const fileName = report.file_name;
+  const kept = report.rows_final;
+  const keptPercent = Math.round(report.kept_percent);
+  const metrics = buildMetrics(report);
 
   return (
     <div className="w-full max-w-4xl mx-auto py-space-xl flex flex-col items-center">
       {/* Retour */}
       <div className="w-full mb-space-lg">
         <Link
-          to="/tableau-de-bord"
+          to="/mes-analyses"
           className="inline-flex items-center gap-space-xs font-label-inline text-label-inline text-on-surface-variant hover:text-on-surface transition-colors group"
         >
           <span className="material-symbols-outlined text-[18px] transition-transform group-hover:-translate-x-0.5 motion-reduce:transform-none">
@@ -142,8 +156,15 @@ export default function CleaningReport() {
           <div>
             <span className="font-body-md text-body-md text-on-surface font-medium block">Publications conservées</span>
             <span className="font-body-sm text-body-sm text-on-surface-variant">
-              {fmt(kept)} sur {fmt(report.rowsBefore)} publications après suppression des doublons.
+              {fmt(kept)} sur {fmt(report.rows_initial)} lignes du fichier, du {date(report.coverage_start)} au{" "}
+              {date(report.coverage_end)}.
             </span>
+            {report.engagement_check && (
+              <span className="block font-body-sm text-body-sm text-on-surface-variant">
+                Taux d'engagement recalculé : identique à celui du fichier pour{" "}
+                {num(report.engagement_check.match_percent, 1)} % des lignes.
+              </span>
+            )}
           </div>
         </div>
         <span className="font-headline-metric-md text-headline-metric-md text-primary font-light">{keptPercent}%</span>
@@ -151,15 +172,24 @@ export default function CleaningReport() {
 
       {/* Action principale */}
       <div className="flex flex-col items-center gap-space-sm">
-        <Link
-          to="/analyses"
-          className={`group inline-flex items-center justify-center gap-space-sm px-10 py-4 rounded-full ${GRADIENT} text-white font-body-lg text-body-lg font-medium shadow-md hover:shadow-xl hover:scale-[1.02] active:scale-[0.99] motion-reduce:transform-none transition-all duration-300`}
-        >
-          <span>Ouvrir l'analyse</span>
-          <span className="material-symbols-outlined text-[22px] group-hover:translate-x-1 motion-reduce:transform-none transition-transform">
-            arrow_forward
-          </span>
-        </Link>
+        <div className="flex flex-wrap justify-center gap-space-md">
+          <Link
+            to={`/tableau-de-bord?analyse=${id}`}
+            className={`group inline-flex items-center justify-center gap-space-sm px-10 py-4 rounded-full ${GRADIENT} text-white font-body-lg text-body-lg font-medium shadow-md hover:shadow-xl hover:scale-[1.02] active:scale-[0.99] motion-reduce:transform-none transition-all duration-300`}
+          >
+            <span>Voir le tableau de bord</span>
+            <span className="material-symbols-outlined text-[22px] group-hover:translate-x-1 motion-reduce:transform-none transition-transform">
+              arrow_forward
+            </span>
+          </Link>
+          <Link
+            to={`/recommandations?analyse=${id}`}
+            className="inline-flex items-center gap-space-sm px-8 py-4 rounded-full bg-surface-container-low text-on-surface font-body-lg text-body-lg hover:bg-surface-container transition-colors"
+          >
+            <span className="material-symbols-outlined text-[20px]">science</span>
+            Tester une publication
+          </Link>
+        </div>
         <span className="font-body-sm text-body-sm text-on-surface-variant">
           Vos résultats sont aussi disponibles dans Mes analyses.
         </span>

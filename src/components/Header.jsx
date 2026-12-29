@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { GRADIENT } from "../constants";
+import { useAuth } from "../auth/AuthContext";
 
 export default function Header() {
   const [open, setOpen] = useState(false);
+  const { user } = useAuth();
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-surface-container-lowest/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.03)]">
@@ -30,6 +32,14 @@ export default function Header() {
         </nav>
 
         {/* Boutons bureau */}
+        {user ? (
+          <Link
+            to="/mes-analyses"
+            className={`hidden md:inline-flex font-body-md text-body-md px-6 py-2.5 rounded-full ${GRADIENT} text-white font-medium`}
+          >
+            Mon espace
+          </Link>
+        ) : (
         <div className="hidden md:flex items-center gap-space-md">
           <Link
             to="/connexion"
@@ -44,6 +54,7 @@ export default function Header() {
             Commencer
           </Link>
         </div>
+        )}
 
         {/* Bouton burger (mobile) */}
         <button

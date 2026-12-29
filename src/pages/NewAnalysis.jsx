@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Papa from "papaparse";
+import { analysesApi, errorCode, errorDetails, errorMessage } from "../api/client";
+import { rememberAnalysis } from "../hooks/useCurrentAnalysis";
 
 const MAX_SIZE = 10 * 1024 * 1024; // 10 Mo
 const PREVIEW_ROWS = 5;
@@ -19,6 +21,7 @@ export default function NewAnalysis() {
   const [preview, setPreview] = useState(null); // { headers, rows, total }
   const [error, setError] = useState("");
   const [status, setStatus] = useState("idle"); // idle | loading
+  const [uploadPct, setUploadPct] = useState(0);
 
   function reset() {
     setFile(null);
@@ -77,11 +80,25 @@ export default function NewAnalysis() {
     handleFile(e.dataTransfer.files[0]);
   }
 
- function launch() {
-  navigate("/analyses/suivi", {
-    state: { fileName: file.name, rows: preview?.total ?? null },
-  });
-}
+  // Envoi réel du fichier. Le serveur contrôle aussitôt la structure :
+  // colonnes manquantes -> page Erreurs avec la liste exacte ; sinon -> suivi du traitement.
+  async function launch() {
+    setStatus("loading");
+    setError("");
+    setUploadPct(0);
+    try {
+      const analysis = await analysesApi.upload(file, setUploadPct);
+      rememberAnalysis(analysis.id);
+      navigate(`/analyses/suivi?analyse=${analysis.id}`);
+    } catch (err) {
+      setStatus("idle");
+      if (errorCode(err) === "INVALID_STRUCTURE") {
+        navigate("/erreurs", { state: { fileName: file.name, ...errorDetails(err) } });
+        return;
+      }
+      setError(errorMessage(err, "L'envoi du fichier a échoué."));
+    }
+  }
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-space-xl py-space-xl">
       <div className="flex flex-col gap-space-xs">
@@ -234,7 +251,7 @@ export default function NewAnalysis() {
           {status === "loading" ? (
             <>
               <span className="material-symbols-outlined text-[18px] animate-spin motion-reduce:animate-none">progress_activity</span>
-              <span>Traitement en cours…</span>
+              <span>{uploadPct < 100 ? `Envoi du fichier… ${uploadPct} %` : "Vérification de la structure…"}</span>
             </>
           ) : (
             <>

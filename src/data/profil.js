@@ -2,7 +2,7 @@ export const profilInitial = {
   nom: 'Camille Roche',
   email: 'camille.roche@agence-stride.fr',
   role: 'Responsable Social Media',
-  acces: 'Accès Analyste & Direction',
+  acces: 'Accès Utilisateur',
   identifiant: 'Identifiant vérifié Stride',
   sso: 'Authentification SSO active',
   synchro: "Aujourd'hui, 14:32",

@@ -8,6 +8,5 @@ export default function RoleBadge({ role }) {
     )
   }
 
-  const style = role === 'Analyste' ? 'bg-[#f0edec] text-on-surface-variant' : 'bg-surface-container-low text-on-surface-variant/80'
-  return <span className={`inline-flex text-xs font-medium px-2.5 py-0.5 rounded-full ${style}`}>{role}</span>
+  return <span className="inline-flex text-xs font-medium px-2.5 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant/80">{role}</span>
 }

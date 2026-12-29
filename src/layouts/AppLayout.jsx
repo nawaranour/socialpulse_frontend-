@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { GRADIENT } from "../constants";
 import useTheme from "../hooks/useTheme";
 import ErrorBoundary from "../components/layout/ErrorBoundary";
+import { useAuth } from "../auth/AuthContext";
+import { initials, ROLE_LABELS } from "../utils/format";
 
 const mainLinks = [
   { to: "/nouvelle-analyse", icon: "add_circle", label: "Nouvelle analyse" },
@@ -11,6 +13,20 @@ const mainLinks = [
   { to: "/recommandations", icon: "auto_awesome", label: "Prédiction et recommandations" },
   { to: "/rapport", icon: "description", label: "Rapport" },
 ];
+
+// Bouton de déconnexion : même apparence qu'un lien de la barre latérale
+function LogoutButton({ onLogout }) {
+  return (
+    <button
+      type="button"
+      onClick={onLogout}
+      className="relative flex items-center gap-space-sm px-3 py-2.5 rounded transition-all text-error hover:bg-error-container/20 w-full text-left"
+    >
+      <span className="material-symbols-outlined text-[20px]">logout</span>
+      <span className="font-body-md text-body-md flex-1 truncate">Déconnexion</span>
+    </button>
+  );
+}
 
 // Un lien de la barre latérale : NavLink sait tout seul s'il est la page active
 function SideLink({ to, icon, label, onClick, danger = false, children }) {
@@ -44,11 +60,25 @@ export default function AppLayout() {
   const { pathname } = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false); // tiroir sur mobile
   const [menuOpen, setMenuOpen] = useState(false); // menu du profil
-  const [lang, setLang] = useState("FR");
   const [theme, setTheme] = useTheme();
+  const { user, isAdmin, logout, updateProfile } = useAuth();
+  const navigate = useNavigate();
   const menuRef = useRef(null);
 
   const closeSidebar = () => setSidebarOpen(false);
+
+  async function handleLogout() {
+    setMenuOpen(false);
+    closeSidebar();
+    await logout();
+    navigate("/connexion", { replace: true });
+  }
+
+  // Le thème est appliqué tout de suite et enregistré dans le profil (retrouvé à la prochaine connexion)
+  function changeTheme(value) {
+    setTheme(value);
+    updateProfile({ preferences: { ...user.preferences, theme: value } }).catch(() => {});
+  }
 
   // Ferme le menu du profil au clic à l'extérieur ou avec la touche Échap
   useEffect(() => {
@@ -92,26 +122,6 @@ export default function AppLayout() {
           </div>
 
           <div className="flex items-center gap-space-md">
-            {/* Choix de la langue (affichage seulement pour l'instant) */}
-            <div className="flex items-center bg-surface-container-low rounded-full p-0.5" role="group" aria-label="Langue">
-              {["FR", "EN"].map((l) => (
-                <button
-                  key={l}
-                  type="button"
-                  aria-pressed={lang === l}
-                  onClick={() => setLang(l)}
-                  className={`px-3 py-1 rounded-full font-label-inline text-label-inline transition-colors ${
-                    lang === l
-                      ? "bg-surface-container-lowest text-on-surface shadow-[0_1px_3px_rgba(0,0,0,0.04)]"
-                      : "text-on-surface-variant hover:text-on-surface"
-                  }`}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-
-            {/* Menu du profil */}
             {/* Mode clair / sombre (icônes seulement) */}
 <div className="flex items-center bg-surface-container-low rounded-full p-0.5" role="group" aria-label="Thème">
   {[
@@ -124,7 +134,7 @@ export default function AppLayout() {
       aria-label={t.label}
       title={t.label}
       aria-pressed={theme === t.value}
-      onClick={() => setTheme(t.value)}
+      onClick={() => changeTheme(t.value)}
       className={`w-8 h-7 flex items-center justify-center rounded-full transition-colors ${
         theme === t.value
           ? "bg-surface-container-lowest text-on-surface shadow-[0_1px_3px_rgba(0,0,0,0.04)]"
@@ -144,15 +154,20 @@ export default function AppLayout() {
                 className="rounded-full p-0.5"
               >
                 <div className={`p-[2px] rounded-full ${GRADIENT}`}>
-                  <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center border-2 border-surface-container-lowest">
-                    <span className="material-symbols-outlined text-on-primary text-[18px]">person</span>
+                  <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center border-2 border-surface-container-lowest text-on-primary text-[12px] font-semibold">
+                    {initials(user?.full_name) || <span className="material-symbols-outlined text-[18px]">person</span>}
                   </div>
                 </div>
               </button>
 
               {menuOpen && (
-                <div className="absolute right-0 top-full mt-2 w-52 bg-surface-container-lowest rounded shadow-[0_20px_30px_-10px_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.04)] py-space-sm z-50">
-                  <div className="px-4 py-2 font-label-uppercase text-label-uppercase text-on-surface-variant">Compte</div>
+                <div className="absolute right-0 top-full mt-2 w-60 bg-surface-container-lowest rounded shadow-[0_20px_30px_-10px_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.04)] py-space-sm z-50">
+                  <div className="px-4 py-2">
+                    <div className="font-body-md text-body-md text-on-surface font-medium truncate">{user?.full_name}</div>
+                    <div className="font-body-sm text-body-sm text-on-surface-variant truncate">{user?.email}</div>
+                    <div className="font-label-uppercase text-label-uppercase text-primary mt-1">{ROLE_LABELS[user?.role]}</div>
+                  </div>
+                  <div className="my-1 h-[1px] bg-surface-container"></div>
                   <Link
                     to="/profil"
                     onClick={() => setMenuOpen(false)}
@@ -162,13 +177,14 @@ export default function AppLayout() {
                     Profil
                   </Link>
                   <div className="my-1 h-[1px] bg-surface-container"></div>
-                  <Link
-                    to="/connexion"
-                    className="flex items-center gap-space-sm px-4 py-2 font-body-md text-body-md text-error hover:bg-error-container/20 transition-colors"
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="w-full flex items-center gap-space-sm px-4 py-2 font-body-md text-body-md text-error hover:bg-error-container/20 transition-colors"
                   >
                     <span className="material-symbols-outlined text-[18px]">logout</span>
                     Déconnexion
-                  </Link>
+                  </button>
                 </div>
               )}
             </div>
@@ -193,14 +209,15 @@ export default function AppLayout() {
 
         <div className="px-4 flex flex-col gap-1">
           <div className="h-[1px] bg-surface-container my-1"></div>
-          {/* Administration : à réserver au rôle Administrateur quand l'authentification sera branchée */}
-          <SideLink to="/administration" icon="shield" label="Administration" onClick={closeSidebar}>
-            <span className="font-label-uppercase text-label-uppercase bg-surface-container px-2 py-0.5 rounded-full text-on-surface-variant">
-              Admin
-            </span>
-          </SideLink>
+          {isAdmin && (
+            <SideLink to="/administration" icon="shield" label="Administration" onClick={closeSidebar}>
+              <span className="font-label-uppercase text-label-uppercase bg-surface-container px-2 py-0.5 rounded-full text-on-surface-variant">
+                Admin
+              </span>
+            </SideLink>
+          )}
           <SideLink to="/profil" icon="settings" label="Gestion du profil" onClick={closeSidebar} />
-          <SideLink to="/connexion" icon="logout" label="Déconnexion" danger />
+          <LogoutButton onLogout={handleLogout} />
         </div>
       </aside>
 

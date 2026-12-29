@@ -1,149 +1,187 @@
-import { useState, useMemo } from 'react'
-import { utilisateursInitiaux } from '../data/utilisateurs'
+import { useCallback, useEffect, useState } from 'react'
 import UserFilters from '../components/admin/UserFilters'
 import UserRow from '../components/admin/UserRow'
 import CreateUserModal from '../components/admin/CreateUserModal'
 import Toast from '../components/admin/Toast'
+import { adminApi, errorMessage } from '../api/client'
+import { ErrorState, Loader } from '../components/common/States'
+import { useAuth } from '../auth/AuthContext'
+import { DASH } from '../utils/format'
+
+const PAGE_SIZE = 20
 
 export default function Administration() {
-  const [utilisateurs, setUtilisateurs] = useState(utilisateursInitiaux)
+  const { user: moi } = useAuth()
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
   const [recherche, setRecherche] = useState('')
+  const [terme, setTerme] = useState('') // recherche appliquée (après une courte pause de frappe)
   const [filtre, setFiltre] = useState('tous')
   const [role, setRole] = useState('all')
+  const [page, setPage] = useState(1)
   const [modalOuvert, setModalOuvert] = useState(false)
   const [toast, setToast] = useState(null)
+  const [busy, setBusy] = useState(false)
 
   const afficherToast = (message, avertissement = false) => {
     setToast({ message, avertissement })
     setTimeout(() => setToast(null), 2600)
   }
 
-  const compteurs = {
-    tous: utilisateurs.length,
-    actif: utilisateurs.filter((u) => u.statut === 'actif').length,
-    inactif: utilisateurs.filter((u) => u.statut === 'inactif').length,
-  }
+  // Recherche : on attend 300 ms après la dernière frappe avant d'interroger le serveur
+  useEffect(() => {
+    const t = setTimeout(() => { setTerme(recherche.trim()); setPage(1) }, 300)
+    return () => clearTimeout(t)
+  }, [recherche])
 
-  const visibles = useMemo(() => {
-    const terme = recherche.toLowerCase().trim()
-    return utilisateurs.filter((u) => {
-      const okStatut = filtre === 'tous' || u.statut === filtre
-      const okRole = role === 'all' || u.role === role
-      const okRecherche =
-        !terme || `${u.nom} ${u.email} ${u.role}`.toLowerCase().includes(terme)
-      return okStatut && okRole && okRecherche
-    })
-  }, [utilisateurs, recherche, filtre, role])
-
-  const toggleStatut = (id) => {
-    const cible = utilisateurs.find((u) => u.id === id)
-    const suspendre = cible.statut === 'actif'
-    setUtilisateurs(
-      utilisateurs.map((u) =>
-        u.id === id
-          ? {
-              ...u,
-              statut: suspendre ? 'inactif' : 'actif',
-              connexion: suspendre ? 'Compte mis en pause' : 'Compte réactivé',
-            }
-          : u
-      )
-    )
-    afficherToast(suspendre ? 'Utilisateur suspendu avec succès' : 'Compte réactivé', suspendre)
-  }
-
-  const supprimer = (id) => {
-    const cible = utilisateurs.find((u) => u.id === id)
-    setUtilisateurs(utilisateurs.filter((u) => u.id !== id))
-    afficherToast(`${cible.nom} a été supprimé`, true)
-  }
-
-  const creer = ({ prenom, nom, email, role }) => {
-    const nouveau = {
-      id: Date.now(),
-      nom: `${prenom} ${nom}`,
-      email,
-      role,
-      statut: 'actif',
-      connexion: 'Invitation en attente',
-      avatar: 'initiales',
+  const load = useCallback(async () => {
+    setError('')
+    try {
+      setData(await adminApi.list({
+        page, page_size: PAGE_SIZE,
+        ...(terme ? { search: terme } : {}),
+        ...(filtre !== 'tous' ? { status: filtre } : {}),
+        ...(role !== 'all' ? { role } : {}),
+      }))
+    } catch (err) {
+      setError(errorMessage(err))
     }
-    setUtilisateurs([nouveau, ...utilisateurs])
-    setModalOuvert(false)
-    afficherToast(`${prenom} ${nom} a été invité`)
+  }, [page, terme, filtre, role])
+
+  useEffect(() => { load() }, [load])
+
+  async function action(fn, succes, avertissement = false) {
+    setBusy(true)
+    try {
+      await fn()
+      afficherToast(succes, avertissement)
+      await load()
+    } catch (err) {
+      afficherToast(errorMessage(err), true)
+    } finally {
+      setBusy(false)
+    }
   }
+
+  const toggleStatut = (u) => {
+    const suspendre = u.status === 'active'
+    action(() => adminApi.setStatus(u.id, suspendre ? 'inactive' : 'active'),
+      suspendre ? `${u.full_name} est suspendu(e)` : `${u.full_name} est réactivé(e)`, suspendre)
+  }
+
+  const changerRole = (u, nouveauRole) => action(() => adminApi.setRole(u.id, nouveauRole), `Rôle de ${u.full_name} modifié`)
+
+  const supprimer = (u) => {
+    if (!window.confirm(`Supprimer définitivement ${u.full_name} et toutes ses analyses ?`)) return
+    action(() => adminApi.remove(u.id), `${u.full_name} a été supprimé(e)`, true)
+  }
+
+  async function creer(form) {
+    await adminApi.invite(form) // l'erreur éventuelle est affichée dans la fenêtre
+    setModalOuvert(false)
+    afficherToast(`${form.first_name} ${form.last_name} a été invité(e)`)
+    load()
+  }
+
+  const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
+  const compteurs = data
+    ? { tous: data.counters.all, active: data.counters.active, inactive: data.counters.inactive, invited: data.counters.invited }
+    : { tous: DASH, active: DASH, inactive: DASH, invited: DASH }
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Barre du haut : recherche + création */}
-      <div className="flex items-center justify-end gap-4 flex-wrap">
-        <div className="relative flex items-center">
-          <span className="material-symbols-outlined absolute left-3.5 text-on-surface-variant text-[18px] pointer-events-none">
-            search
-          </span>
-          <input
-            type="text"
-            value={recherche}
-            onChange={(e) => setRecherche(e.target.value)}
-            placeholder="Rechercher un membre..."
-            className="pl-10 pr-4 py-2 bg-white text-sm placeholder:text-on-surface-variant/50 rounded-full shadow-sm focus:outline-none focus:ring-2 focus:ring-secondary/30 w-56 md:w-64"
-          />
+    <div className="flex flex-col gap-4 py-space-lg">
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <h1 className="font-headline-lg text-headline-lg text-on-surface font-light">Administration</h1>
+        <div className="flex items-center gap-4 flex-wrap">
+          <div className="relative flex items-center">
+            <span className="material-symbols-outlined absolute left-3.5 text-on-surface-variant text-[18px] pointer-events-none">search</span>
+            <input
+              type="search"
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+              placeholder="Rechercher un utilisateur..."
+              aria-label="Rechercher un utilisateur"
+              className="pl-10 pr-4 py-2 bg-surface-container-lowest text-on-surface text-sm placeholder:text-on-surface-variant/50 rounded-full shadow-sm focus:outline-none focus:ring-2 focus:ring-secondary/30 w-56 md:w-64"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setModalOuvert(true)}
+            className="inline-flex items-center gap-2 bg-gradient-to-tr from-[#e1306c] via-[#f77737] to-[#fcaf45] text-white px-5 py-2.5 rounded-full text-xs font-medium shadow-lg hover:opacity-95 active:scale-[0.98] transition"
+          >
+            <span className="material-symbols-outlined text-[18px]">person_add</span>
+            Inviter un utilisateur
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => setModalOuvert(true)}
-          className="inline-flex items-center gap-2 bg-gradient-to-tr from-[#e1306c] via-[#f77737] to-[#fcaf45] text-white px-5 py-2.5 rounded-full text-xs font-medium shadow-lg hover:opacity-95 active:scale-[0.98] transition"
-        >
-          <span className="material-symbols-outlined text-[18px]">person_add</span>
-          Créer un utilisateur
-        </button>
       </div>
 
-      {/* Carte principale */}
-      <div className="w-full bg-white rounded-3xl shadow-sm overflow-hidden">
-        <UserFilters filtre={filtre} onFiltre={setFiltre} role={role} onRole={setRole} compteurs={compteurs} />
+      {error && <ErrorState message={error} onRetry={load} />}
 
-        <div className="overflow-x-auto w-full">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-surface-container-low/50 text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">
-                <th className="py-4 pl-10 pr-4">Utilisateur</th>
-                <th className="py-4 px-4">Adresse e-mail</th>
-                <th className="py-4 px-4">Rôle</th>
-                <th className="py-4 px-4">Statut</th>
-                <th className="py-4 pl-4 pr-10 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibles.map((u) => (
-                <UserRow key={u.id} user={u} onToggleStatut={toggleStatut} onSupprimer={supprimer} />
-              ))}
-              {visibles.length === 0 && (
-                <tr>
-                  <td colSpan="5" className="py-12 text-center text-sm text-on-surface-variant">
-                    Aucun utilisateur ne correspond à votre recherche.
-                  </td>
+      <div className="w-full bg-surface-container-lowest rounded-3xl shadow-sm overflow-hidden">
+        <UserFilters
+          filtre={filtre}
+          onFiltre={(f) => { setFiltre(f); setPage(1) }}
+          role={role}
+          onRole={(r) => { setRole(r); setPage(1) }}
+          compteurs={compteurs}
+        />
+
+        {!data ? (
+          <Loader label="Chargement des utilisateurs…" />
+        ) : (
+          <div className="overflow-x-auto w-full">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-surface-container-low/50 text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">
+                  <th className="py-4 pl-10 pr-4">Utilisateur</th>
+                  <th className="py-4 px-4">Adresse e-mail</th>
+                  <th className="py-4 px-4">Rôle</th>
+                  <th className="py-4 px-4">Statut</th>
+                  <th className="py-4 pl-4 pr-10 text-right">Actions</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="px-10 py-4 flex items-center justify-between text-xs text-on-surface-variant/70">
-          <span>
-            Affichage de <span className="font-medium text-on-surface">{visibles.length}</span> utilisateurs sur{' '}
-            {utilisateurs.length}
-          </span>
-          <div className="flex items-center gap-2">
-            <button type="button" disabled className="p-1 rounded-full text-on-surface-variant/40 cursor-not-allowed">
-              <span className="material-symbols-outlined text-[18px]">chevron_left</span>
-            </button>
-            <span className="text-on-surface font-medium px-2">Page 1</span>
-            <button type="button" disabled className="p-1 rounded-full text-on-surface-variant/40 cursor-not-allowed">
-              <span className="material-symbols-outlined text-[18px]">chevron_right</span>
-            </button>
+              </thead>
+              <tbody>
+                {data.items.map((u) => (
+                  <UserRow
+                    key={u.id}
+                    user={u}
+                    estMoi={u.id === moi.id}
+                    busy={busy}
+                    onToggleStatut={toggleStatut}
+                    onRole={changerRole}
+                    onSupprimer={supprimer}
+                  />
+                ))}
+                {data.items.length === 0 && (
+                  <tr>
+                    <td colSpan="5" className="py-12 text-center text-sm text-on-surface-variant">
+                      Aucun utilisateur ne correspond à votre recherche.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
-        </div>
+        )}
+
+        {data && (
+          <div className="px-10 py-4 flex items-center justify-between text-xs text-on-surface-variant">
+            <span>
+              Affichage de <span className="font-medium text-on-surface">{data.items.length}</span> utilisateur(s) sur {data.total}
+            </span>
+            <div className="flex items-center gap-2">
+              <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Page précédente"
+                className="p-1 rounded-full text-on-surface-variant disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-container-low">
+                <span className="material-symbols-outlined text-[18px]">chevron_left</span>
+              </button>
+              <span className="text-on-surface font-medium px-2">Page {page} / {totalPages}</span>
+              <button type="button" disabled={page >= totalPages} onClick={() => setPage(page + 1)} aria-label="Page suivante"
+                className="p-1 rounded-full text-on-surface-variant disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-container-low">
+                <span className="material-symbols-outlined text-[18px]">chevron_right</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       <CreateUserModal ouvert={modalOuvert} onFermer={() => setModalOuvert(false)} onCreer={creer} />

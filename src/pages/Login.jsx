@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { GRADIENT } from "../constants";
+import { useAuth } from "../auth/AuthContext";
+import { errorMessage } from "../api/client";
+import { PASSWORD_RULE, passwordIsStrong } from "../utils/format";
 
 const inputClass =
   "w-full bg-surface-container-low focus:bg-surface-container-lowest text-on-surface font-body-md text-body-md rounded-full px-5 py-3 outline-none transition-all placeholder:text-on-surface-variant/40 focus-visible:ring-2 focus-visible:ring-primary/40";
@@ -56,26 +59,41 @@ function PasswordField({ id, label, extra, ...inputProps }) {
 }
 
 export default function Login() {
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const navigate = useNavigate();
+  const { login, register } = useAuth();
 
   // Le mode vient de l'adresse : /inscription = inscription, sinon connexion
   const isLogin = pathname !== "/inscription";
 
   // "idle" = repos, "loading" = envoi en cours, "done" = terminé
   const [status, setStatus] = useState("idle");
+  const [error, setError] = useState("");
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const email = String(data.get("email")).trim();
+    const password = String(data.get("password"));
+    setError("");
+    if (!isLogin && !passwordIsStrong(password)) {
+      setError(`Mot de passe trop faible : ${PASSWORD_RULE}`);
+      return;
+    }
     setStatus("loading");
-    // Simulation provisoire : sera remplacée par un appel à l'API FastAPI
-    setTimeout(() => {
+    try {
+      const session = isLogin
+        ? await login(email, password)
+        : await register(String(data.get("name")).trim(), email, password);
       setStatus("done");
-      setTimeout(() => {
-        setStatus("idle");
-        navigate("/nouvelle-analyse");
-      }, 800);
-    }, 900);
+      // Premier accès (aucune analyse) : on commence par importer un fichier.
+      // Navigation immédiate : sinon la page publique redirigerait d'abord vers Mes analyses.
+      const target = state?.from || (session.is_first_access ? "/nouvelle-analyse" : "/mes-analyses");
+      navigate(target, { replace: true });
+    } catch (err) {
+      setStatus("idle");
+      setError(errorMessage(err));
+    }
   }
 
   const tabBase = "flex-1 py-space-xs text-center font-label-inline text-label-inline rounded-full transition-all duration-300";
@@ -136,16 +154,20 @@ export default function Login() {
                 {!isLogin && (
                   <Field
                     id="register-name"
+                    name="name"
                     label="Nom complet"
                     icon="person"
                     type="text"
                     placeholder="Sarah Delorme"
                     autoComplete="name"
+                    minLength={2}
+                    maxLength={100}
                   />
                 )}
 
                 <Field
                   id="email"
+                  name="email"
                   label="Adresse e-mail"
                   icon="alternate_email"
                   type="email"
@@ -155,21 +177,33 @@ export default function Login() {
 
                 <PasswordField
                   id="password"
+                  name="password"
                   label={isLogin ? "Mot de passe" : "Créer un mot de passe"}
                   placeholder={isLogin ? "••••••••••••" : "Au moins 8 caractères"}
                   minLength={isLogin ? undefined : 8}
+                  maxLength={128}
                   autoComplete={isLogin ? "current-password" : "new-password"}
                   extra={
                     isLogin && (
-                      <a
-                        href="#"
+                      <Link
+                        to="/mot-de-passe-oublie"
                         className="font-label-inline text-label-inline text-secondary hover:text-on-secondary-fixed-variant transition-colors"
                       >
                         Mot de passe oublié ?
-                      </a>
+                      </Link>
                     )
                   }
                 />
+                {!isLogin && (
+                  <p className="font-body-sm text-body-sm text-on-surface-variant pl-space-xs -mt-space-sm">{PASSWORD_RULE}</p>
+                )}
+
+                {error && (
+                  <div role="alert" className="flex items-start gap-space-sm p-space-sm rounded bg-error-container/40 text-on-error-container font-body-sm text-body-sm">
+                    <span className="material-symbols-outlined text-[18px] text-error">error</span>
+                    <span>{error}</span>
+                  </div>
+                )}
 
                 <div className="pt-space-xs">
                   <button
