@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-do
 import { GRADIENT } from "../constants";
 import useTheme from "../hooks/useTheme";
 import ErrorBoundary from "../components/layout/ErrorBoundary";
+import NotificationBell from "../components/layout/NotificationBell";
 import { useAuth } from "../auth/AuthContext";
 import { initials, ROLE_LABELS } from "../utils/format";
 
@@ -121,7 +122,7 @@ export default function AppLayout() {
             </Link>
           </div>
 
-          <div className="flex items-center gap-space-md">
+          <div className="flex items-center gap-1 sm:gap-space-md">
             {/* Mode clair / sombre (icônes seulement) */}
 <div className="flex items-center bg-surface-container-low rounded-full p-0.5" role="group" aria-label="Thème">
   {[
@@ -145,6 +146,7 @@ export default function AppLayout() {
     </button>
   ))}
 </div>
+            <NotificationBell />
             <div className="relative" ref={menuRef}>
               <button
                 type="button"

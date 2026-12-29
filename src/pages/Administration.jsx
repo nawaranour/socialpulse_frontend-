@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import UserFilters from '../components/admin/UserFilters'
 import UserRow from '../components/admin/UserRow'
 import CreateUserModal from '../components/admin/CreateUserModal'
+import Pagination from '../components/admin/Pagination'
+import Supervision from '../components/admin/Supervision'
 import Toast from '../components/admin/Toast'
 import { adminApi, errorMessage } from '../api/client'
 import { ErrorState, Loader } from '../components/common/States'
@@ -10,7 +13,7 @@ import { DASH } from '../utils/format'
 
 const PAGE_SIZE = 20
 
-export default function Administration() {
+function Utilisateurs() {
   const { user: moi } = useAuth()
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -89,9 +92,8 @@ export default function Administration() {
     : { tous: DASH, active: DASH, inactive: DASH, invited: DASH }
 
   return (
-    <div className="flex flex-col gap-4 py-space-lg">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <h1 className="font-headline-lg text-headline-lg text-on-surface font-light">Administration</h1>
+    <>
+      <div className="flex items-center justify-end gap-4 flex-wrap">
         <div className="flex items-center gap-4 flex-wrap">
           <div className="relative flex items-center">
             <span className="material-symbols-outlined absolute left-3.5 text-on-surface-variant text-[18px] pointer-events-none">search</span>
@@ -165,27 +167,51 @@ export default function Administration() {
         )}
 
         {data && (
-          <div className="px-10 py-4 flex items-center justify-between text-xs text-on-surface-variant">
-            <span>
-              Affichage de <span className="font-medium text-on-surface">{data.items.length}</span> utilisateur(s) sur {data.total}
-            </span>
-            <div className="flex items-center gap-2">
-              <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Page précédente"
-                className="p-1 rounded-full text-on-surface-variant disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-container-low">
-                <span className="material-symbols-outlined text-[18px]">chevron_left</span>
-              </button>
-              <span className="text-on-surface font-medium px-2">Page {page} / {totalPages}</span>
-              <button type="button" disabled={page >= totalPages} onClick={() => setPage(page + 1)} aria-label="Page suivante"
-                className="p-1 rounded-full text-on-surface-variant disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-container-low">
-                <span className="material-symbols-outlined text-[18px]">chevron_right</span>
-              </button>
-            </div>
-          </div>
+          <Pagination page={page} totalPages={totalPages} onPage={setPage}>
+            Affichage de <span className="font-medium text-on-surface">{data.items.length}</span> utilisateur(s) sur {data.total}
+          </Pagination>
         )}
       </div>
 
       <CreateUserModal ouvert={modalOuvert} onFermer={() => setModalOuvert(false)} onCreer={creer} />
       <Toast toast={toast} />
+    </>
+  )
+}
+
+const ONGLETS = [
+  { cle: 'utilisateurs', label: 'Utilisateurs', icone: 'group' },
+  { cle: 'supervision', label: 'Supervision', icone: 'monitoring' },
+]
+
+export default function Administration() {
+  const [params, setParams] = useSearchParams() // l'onglet est dans l'adresse : il reste ouvert après F5
+  const onglet = params.get('onglet') === 'supervision' ? 'supervision' : 'utilisateurs'
+
+  return (
+    <div className="flex flex-col gap-4 py-space-lg">
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <h1 className="font-headline-lg text-headline-lg text-on-surface font-light">Administration</h1>
+        <nav className="flex items-center gap-space-xs p-1 bg-surface-container-low rounded-full w-fit" aria-label="Sections de l'administration">
+          {ONGLETS.map((o) => (
+            <button
+              key={o.cle}
+              type="button"
+              aria-current={onglet === o.cle ? 'page' : undefined}
+              onClick={() => setParams(o.cle === 'supervision' ? { onglet: o.cle } : {})}
+              className={`px-5 py-2.5 rounded-full font-label-inline text-label-inline flex items-center gap-space-xs transition-colors ${
+                onglet === o.cle
+                  ? 'bg-surface-container-lowest text-on-surface shadow-sm'
+                  : 'text-on-surface-variant hover:text-on-surface'
+              }`}
+            >
+              <span className={`material-symbols-outlined text-[18px] ${onglet === o.cle ? 'text-primary' : ''}`}>{o.icone}</span>
+              {o.label}
+            </button>
+          ))}
+        </nav>
+      </div>
+      {onglet === 'supervision' ? <Supervision /> : <Utilisateurs />}
     </div>
   )
 }

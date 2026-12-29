@@ -165,6 +165,7 @@ export default function TestPost() {
   const errorUnit = isRate ? "point(s)" : "interactions";
   const withinError = result && Math.abs(result.predicted_value - result.account_average) < result.model.mae;
   const textIgnored = options && !options.features_used.includes("caption_length");
+  const tagsIgnored = options && !options.features_used.includes("hashtag_count");
   const isVideo = ["video", "reel"].includes(form?.media_type);
 
   return (
@@ -273,6 +274,11 @@ export default function TestPost() {
                 <input id="hashtags" type="text" maxLength={1000} value={form.hashtags} onChange={update("hashtags")} {...invalid("hashtags")}
                   placeholder="#design #tendance #atelier" className={field} />
                 <FieldError id="erreur-hashtags">{errors.hashtags}</FieldError>
+                {tagsIgnored && (
+                  <span className="font-body-sm text-body-sm text-on-surface-variant">
+                    Vos publications ne permettent pas de comparer les hashtags : ils n'influencent pas cette prédiction.
+                  </span>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-space-md">

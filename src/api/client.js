@@ -89,6 +89,8 @@ export const usersApi = {
 
 export const adminApi = {
   list: (params) => api.get("/admin/users", { params }).then((r) => r.data),
+  stats: () => api.get("/admin/stats").then((r) => r.data),
+  analyses: (params) => api.get("/admin/analyses", { params }).then((r) => r.data),
   invite: (body) => api.post("/admin/users", body).then((r) => r.data),
   setStatus: (id, status) => api.patch(`/admin/users/${id}/status`, { status }).then((r) => r.data),
   setRole: (id, role) => api.patch(`/admin/users/${id}/role`, { role }).then((r) => r.data),
@@ -123,6 +125,12 @@ export const analysesApi = {
   exportReport: (id, format) => 
     downloadFile(`/analyses/${id}/report/export`,
       { format, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, `rapport.${format}`),
+};
+
+export const notificationsApi = {
+  list: () => api.get("/notifications").then((r) => r.data),
+  read: (id) => api.patch(`/notifications/${id}/read`).then((r) => r.data),
+  readAll: () => api.patch("/notifications/read-all").then((r) => r.data),
 };
 
 export const templatesApi = {

@@ -31,6 +31,13 @@ const cleaningOf = (rows_final, kept_percent) => ({
 let cleaning;
 let reliable = true;
 let latestModel = null;
+const notice = (id, analysis_id, type, message) => ({ id, analysis_id, type, message, read: false, created_at: "2026-01-01T10:00:00Z" });
+let notices = [];
+const calls = [];
+const SUPERVISED = [
+  { id: "s1", file_name: "ok.csv", user: { full_name: "Ulysse Utilisateur", email: "user@example.com" }, created_at: "2026-01-01T10:00:00Z", status: "completed", progress: 100, error_message: null },
+  { id: "s2", file_name: "ko.csv", user: { full_name: "Ulysse Utilisateur", email: "user@example.com" }, created_at: "2026-01-01T09:00:00Z", status: "failed", progress: 30, error_message: "Aucune publication exploitable." },
+];
 let exportFails = false;
 const exports = [];
 let predictions = [];
@@ -72,6 +79,23 @@ function answer(req, body) {
     return [201, { ...saved, target: MODEL.target, account_average: 4.5, average_scope: "toutes plateformes", previous_score: null, tips: [], model: MODEL }];
   }
   if (path === "/analyses/a1/cleaning-report") return [200, cleaning];
+  if (path === "/notifications") return [200, { items: notices, unread: notices.filter((n) => !n.read).length }];
+  if (path.startsWith("/notifications/")) {
+    calls.push(`${req.method} ${path}`);
+    const id = path.split("/")[2];
+    notices = notices.map((n) => (id === "read-all" || n.id === id ? { ...n, read: true } : n));
+    return [200, {}];
+  }
+  if (path.startsWith("/admin/") && user.role !== "admin") return [403, { code: "FORBIDDEN", message: "Réservé aux administrateurs." }];
+  if (path === "/admin/stats") return [200, { users: 7, analyses: 42, completed: 30, running: 0, failed: 12 }];
+  if (path === "/admin/analyses") {
+    const status = url.searchParams.get("status");
+    const page = Number(url.searchParams.get("page"));
+    const items = SUPERVISED.filter((a) => !status || a.status === status);
+    return [200, { items, total: status ? items.length : 42, page, page_size: 20 }];
+  }
+  if (path === "/analyses/a2/status")
+    return [200, { id: "a2", status: "failed", progress: 30, stages: [], file_name: "ko.csv", error: { message: "Dates illisibles." } }];
   if (path === "/admin/users")
     return [200, { items: ACCOUNTS, total: 2, page: 1, page_size: 20, counters: { all: 2, active: 2, inactive: 0, invited: 0 } }];
   return [404, { code: "NOT_FOUND", message: "Introuvable." }];
@@ -256,5 +280,51 @@ test("Fiabilité prédictive : l'analyse concernée est nommée", async () => {
   latestModel = { ...MODEL, reliable: true, file_name: FILE, is_latest: true };
   await page.goto(`${base}/mes-analyses`);
   await page.getByText(`dernière analyse : ${FILE}`).waitFor();
+  await context.close();
+});
+
+test("Supervision : chiffres du serveur, filtre, erreur affichée, lecture seule, onglet gardé après F5", async () => {
+  const { context, page } = await connect("admin");
+  await page.goto(`${base}/administration`);
+  await page.getByRole("button", { name: "Supervision" }).click();
+  await page.getByText("Aucune publication exploitable.").waitFor();
+  const cards = await page.locator("[data-stat]").evaluateAll((l) => l.map((e) => [e.dataset.stat, e.textContent]));
+  assert.deepEqual(cards, [["users", "7"], ["analyses", "42"], ["completed", "30"], ["running", "0"], ["failed", "12"]]);
+  await page.getByText("Page 1 / 3").waitFor();
+  await page.getByRole("button", { name: "Page suivante" }).click();
+  await page.getByText("Page 2 / 3").waitFor();
+  await page.getByRole("button", { name: /^Échecs/ }).click();
+  await page.getByText("Page 1 / 1").waitFor();
+  assert.equal(await page.locator("tbody tr").count(), 1);
+  assert.equal(await page.locator("table a, table button").count(), 0, "aucune action possible dans la liste");
+  await page.reload();
+  await page.getByText("ko.csv").waitFor();
+  await context.close();
+});
+
+test("Supervision : inaccessible à un utilisateur", async () => {
+  const { context, page } = await connect("user");
+  await page.goto(`${base}/administration?onglet=supervision`);
+  await page.waitForTimeout(800);
+  assert.equal(await page.locator("[data-stat]").count(), 0);
+  await context.close();
+});
+
+test("Notifications : nombre de non lues, un clic marque comme lue et ouvre l'analyse", async () => {
+  notices = [notice("n1", "a2", "failure", "L'analyse de « ko.csv » a échoué."), notice("n2", "a1", "success", "L'analyse est terminée."), notice("n3", "a1", "success", "Autre")];
+  const { context, page } = await connect("user");
+  await page.getByRole("button", { name: "Notifications, 3 non lues" }).click();
+  await page.getByRole("button", { name: /ko\.csv/ }).click();
+  await page.waitForURL("**/analyses/suivi?analyse=a2");
+  await page.getByText("Dates illisibles.").waitFor();
+  await page.getByRole("button", { name: "Notifications, 2 non lues" }).click();
+  await page.getByRole("button", { name: /est terminée/ }).click();
+  await page.waitForURL("**/tableau-de-bord?analyse=a1");
+  await page.getByRole("button", { name: "Notifications, 1 non lue" }).click();
+  await page.getByRole("button", { name: "Tout marquer comme lu" }).click();
+  await page.getByRole("button", { name: "Notifications", exact: true }).waitFor();
+  assert.deepEqual(calls, ["PATCH /notifications/n1/read", "PATCH /notifications/n2/read", "PATCH /notifications/read-all"]);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.getByRole("region", { name: "Notifications" }).count(), 0);
   await context.close();
 });
