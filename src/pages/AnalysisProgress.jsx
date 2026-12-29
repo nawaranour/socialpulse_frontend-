@@ -86,6 +86,9 @@ export default function AnalysisProgress() {
       } catch (err) {
         if (stopped) return;
         setError(errorMessage(err));
+        // Refus définitif (analyse introuvable, accès refusé) : inutile d'insister.
+        const status = err.response?.status;
+        if (status >= 400 && status < 500) return;
         timer = setTimeout(poll, POLL_MS * 3); // nouvelle tentative (coupure réseau passagère)
       }
     };
@@ -102,7 +105,7 @@ export default function AnalysisProgress() {
   const progress = data.progress ?? 0;
   const done = data.status === "completed";
   const failed = data.status === "failed";
-  const eta = duration(data.eta_seconds);
+  const eta = data.eta_seconds ? duration(data.eta_seconds) : null; // 0 s au démarrage : pas encore une estimation
 
   return (
     <div className="w-full max-w-4xl mx-auto py-space-xl flex flex-col items-center">
